@@ -1,0 +1,74 @@
+name: Build Unsigned IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+env:
+  VERSION: 1.0
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+      - name: 查看工具链
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: 编译 watchOS App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project LLMChat.xcodeproj \
+            -scheme LLMChatWatch \
+            -configuration Release \
+            -destination 'generic/platform=watchOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            2>&1 | tee watch.log
+      - name: 编译 iOS App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project LLMChat.xcodeproj \
+            -scheme LLMChat \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            2>&1 | tee ios.log
+      - name: 打包 IPA
+        run: |
+          set -e
+          IOS_APP="build/Build/Products/Release-iphoneos/LLMChat.app"
+          WATCH_APP="build/Build/Products/Release-watchos/LLMChatWatch.app"
+          echo "--- 产物目录 ---"
+          ls -la build/Build/Products/ || true
+          test -d "$IOS_APP"   || { echo "❌ 找不到 iOS app"; exit 1; }
+          test -d "$WATCH_APP" || { echo "❌ 找不到 watch app"; exit 1; }
+          mkdir -p "$IOS_APP/Watch"
+          rm -rf "$IOS_APP/Watch/LLMChatWatch.app"
+          cp -R "$WATCH_APP" "$IOS_APP/Watch/"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$IOS_APP" out/Payload/
+          cd out && zip -qry "../LLMChat-${VERSION}-unsigned.ipa" Payload
+          cd ..
+          ls -lh "LLMChat-${VERSION}-unsigned.ipa"
+      - name: 校验 IPA 结构
+        run: |
+          unzip -l "LLMChat-${VERSION}-unsigned.ipa" | grep "Watch/LLMChatWatch.app/LLMChatWatch" \
+            || { echo "❌ IPA 里没有 Watch App 可执行文件"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LLMChat-${{ env.VERSION }}-ipa
+          path: LLMChat-${{ env.VERSION }}-unsigned.ipa
+          if-no-files-found: error
