@@ -8,27 +8,37 @@ final class RecentPhotosLoader: ObservableObject {
 
     func load() {
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        guard status == .authorized || status == .limited else { return }
-        DispatchQueue.main.async {
-            let opts = PHFetchOptions()
-            opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-            opts.fetchLimit = 8
-            let assets = PHAsset.fetchAssets(with: .image, options: opts)
-            let manager = PHImageManager.default()
-            let size = CGSize(width: 300, height: 300)
-            var collected: [UIImage] = []
-            let group = DispatchGroup()
-            assets.enumerateObjects { asset, _, _ in
-                group.enter()
-                manager.requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: nil) { img, _ in
-                    if let img { collected.append(img) }
-                    group.leave()
+        if status == .authorized || status == .limited {
+            fetchRecent()
+        } else if status == .notDetermined {
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { newStatus in
+                guard newStatus == .authorized || newStatus == .limited else { return }
+                Task { @MainActor in
+                    self.fetchRecent()
                 }
             }
-            group.notify(queue: .main) {
-                Task { @MainActor in
-                    self.images = collected
-                }
+        }
+    }
+
+    private func fetchRecent() {
+        let opts = PHFetchOptions()
+        opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        opts.fetchLimit = 8
+        let assets = PHAsset.fetchAssets(with: .image, options: opts)
+        let manager = PHImageManager.default()
+        let size = CGSize(width: 300, height: 300)
+        var collected: [UIImage] = []
+        let group = DispatchGroup()
+        assets.enumerateObjects { asset, _, _ in
+            group.enter()
+            manager.requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: nil) { img, _ in
+                if let img { collected.append(img) }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            Task { @MainActor in
+                self.images = collected
             }
         }
     }
@@ -54,19 +64,21 @@ struct AttachmentPanel: View {
                 .frame(width: 40, height: 5)
                 .padding(.top, 10)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Array(loader.images.enumerated()), id: \.offset) { _, img in
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 92, height: 92)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if !loader.images.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(loader.images.enumerated()), id: \.offset) { _, img in
+                            Image(uiImage: img)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 92, height: 92)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
                     }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
+                .frame(height: 92)
             }
-            .frame(height: 92)
 
             HStack(spacing: 12) {
                 item(title: "照片", systemImage: "photo.on.rectangle", action: onPhoto)
@@ -86,10 +98,9 @@ struct AttachmentPanel: View {
             .background(AppTheme.card(colorScheme), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 16)
 
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 520)
+        .padding(.bottom, 18)
         .background(AppTheme.background(colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
         .overlay(alignment: .top) {
