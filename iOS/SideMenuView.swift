@@ -15,6 +15,7 @@ struct SideMenuView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("themeMode") private var themeMode = "system"
     @AppStorage("developerMode") private var developerMode = false
+    @AppStorage("showReasoning") private var showReasoning = false
 
     let onClose: () -> Void
     let onOpen: (MenuDestination) -> Void
@@ -73,6 +74,8 @@ struct SideMenuView: View {
                     }
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
+
+                    toggleRow(icon: "brain", title: "展示思考过程", isOn: $showReasoning)
 
                     Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
 
