@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct MarkdownBlock: Identifiable {
     enum Kind {
@@ -9,9 +12,17 @@ struct MarkdownBlock: Identifiable {
         case ordered([String])
         case quote(String)
         case rule
+        case table([String], [[String]])
     }
     let id: Int
     let kind: Kind
+}
+
+private func splitTableRow(_ line: String) -> [String] {
+    var t = line.trimmingCharacters(in: .whitespaces)
+    if t.hasPrefix("|") { t.removeFirst() }
+    if t.hasSuffix("|") { t.removeLast() }
+    return t.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
 }
 
 func parseMarkdownBlocks(_ text: String) -> [MarkdownBlock] {
@@ -50,6 +61,29 @@ func parseMarkdownBlocks(_ text: String) -> [MarkdownBlock] {
             if i < lines.count { i += 1 }
             add(.code(lang, codeLines.joined(separator: "\n")))
             continue
+        }
+
+        if line.contains("|"), i + 1 < lines.count {
+            let sep = lines[i + 1].trimmingCharacters(in: .whitespaces)
+            let allowed = CharacterSet(charactersIn: "|-: ")
+            if sep.contains("-"), sep.unicodeScalars.allSatisfy({ allowed.contains($0) }) {
+                flushParagraph()
+                let headers = splitTableRow(line)
+                var rows: [[String]] = []
+                i += 2
+                while i < lines.count {
+                    let l = lines[i]
+                    let lt = l.trimmingCharacters(in: .whitespaces)
+                    if !lt.isEmpty, l.contains("|") {
+                        rows.append(splitTableRow(l))
+                        i += 1
+                    } else {
+                        break
+                    }
+                }
+                add(.table(headers, rows))
+                continue
+            }
         }
 
         if trimmed.hasPrefix("#") {
@@ -144,7 +178,7 @@ struct MarkdownContentView: View {
     var fillWidth: Bool = true
 
     private var blocks: [MarkdownBlock] {
-        parseMarkdownBlocks(text)
+        parseMarkdownBlocks(renderMath(in: text))
     }
 
     var body: some View {
@@ -162,8 +196,21 @@ struct MarkdownContentView: View {
                         .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
                 case .code(let lang, let code):
                     VStack(alignment: .leading, spacing: 4) {
-                        if !lang.isEmpty {
-                            Text(lang).font(.caption2).foregroundStyle(.secondary)
+                        HStack {
+                            if !lang.isEmpty {
+                                Text(lang).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            #if os(iOS)
+                            Button {
+                                UIPasteboard.general.string = code
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            #endif
                         }
                         ScrollView(.horizontal, showsIndicators: false) {
                             Text(code)
@@ -202,6 +249,27 @@ struct MarkdownContentView: View {
                     }
                 case .rule:
                     Divider()
+                case .table(let headers, let rows):
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                            GridRow {
+                                ForEach(Array(headers.enumerated()), id: \.offset) { _, h in
+                                    Text(h.markdownAttributed).fontWeight(.semibold)
+                                }
+                            }
+                            Divider()
+                            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                                GridRow {
+                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                                        Text(cell.markdownAttributed)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.gray.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
         }
