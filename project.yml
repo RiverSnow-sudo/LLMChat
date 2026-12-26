@@ -25,15 +25,25 @@ targets:
       - name: 准备 App 图标
         script: |
           python3 - <<'PY'
-          import base64, os, struct, zlib
+          import base64, os, struct, subprocess, zlib
           root = os.environ.get("SRCROOT", ".")
           png = os.path.join(root, "AppIcon/icon.png")
-          b64 = os.path.join(root, "AppIcon/icon.png.b64")
+          data = None
           if os.path.exists(png):
               data = open(png, "rb").read()
-          elif os.path.exists(b64):
-              data = base64.b64decode(open(b64).read())
           else:
+              for ext in ("jpeg", "jpg"):
+                  src = os.path.join(root, "AppIcon/icon." + ext)
+                  if os.path.exists(src):
+                      out_png = os.path.join(root, "AppIcon/icon-converted.png")
+                      subprocess.run(["sips", "-s", "format", "png", src, "--out", out_png], check=True, stdout=subprocess.DEVNULL)
+                      data = open(out_png, "rb").read()
+                      break
+          if data is None:
+              b64 = os.path.join(root, "AppIcon/icon.png.b64")
+              if os.path.exists(b64):
+                  data = base64.b64decode(open(b64).read())
+          if data is None:
               w = h = 1024
               row = b"\x00" + bytes([0x4a, 0x90, 0xD9]) * w
               raw = row * h
@@ -71,15 +81,25 @@ targets:
       - name: 准备 App 图标
         script: |
           python3 - <<'PY'
-          import base64, os, struct, zlib
+          import base64, os, struct, subprocess, zlib
           root = os.environ.get("SRCROOT", ".")
           png = os.path.join(root, "AppIcon/icon.png")
-          b64 = os.path.join(root, "AppIcon/icon.png.b64")
+          data = None
           if os.path.exists(png):
               data = open(png, "rb").read()
-          elif os.path.exists(b64):
-              data = base64.b64decode(open(b64).read())
           else:
+              for ext in ("jpeg", "jpg"):
+                  src = os.path.join(root, "AppIcon/icon." + ext)
+                  if os.path.exists(src):
+                      out_png = os.path.join(root, "AppIcon/icon-converted.png")
+                      subprocess.run(["sips", "-s", "format", "png", src, "--out", out_png], check=True, stdout=subprocess.DEVNULL)
+                      data = open(out_png, "rb").read()
+                      break
+          if data is None:
+              b64 = os.path.join(root, "AppIcon/icon.png.b64")
+              if os.path.exists(b64):
+                  data = base64.b64decode(open(b64).read())
+          if data is None:
               w = h = 1024
               row = b"\x00" + bytes([0x4a, 0x90, 0xD9]) * w
               raw = row * h
