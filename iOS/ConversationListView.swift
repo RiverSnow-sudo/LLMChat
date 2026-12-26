@@ -87,7 +87,7 @@ struct ConversationListView: View {
             }
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索对话")
             .navigationDestination(for: UUID.self) { id in
-                ChatView(conversationID: id, path: $path)
+                ChatView(conversationID: id, path: $path, onOpenMenu: { openWithHaptic() })
             }
             .sheet(item: $quickViewTarget) { conv in
                 ConversationQuickView(conversation: conv)

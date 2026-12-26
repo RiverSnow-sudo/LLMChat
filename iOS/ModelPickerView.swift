@@ -10,6 +10,11 @@ struct ModelPickerView: View {
 
     var body: some View {
         List {
+            Section {
+                Toggle("深度思考", isOn: $store.deepThinking)
+            } footer: {
+                Text("打开后可以为每个模型选择推理强度；关闭时所有模型都不带思考参数。")
+            }
             if store.providers.isEmpty {
                 Text("请先在设置里添加服务商并填写 API Key")
                     .foregroundStyle(.secondary)
@@ -50,7 +55,7 @@ struct ModelPickerView: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(.primary)
 
-                            if selected {
+                            if selected && store.deepThinking {
                                 HStack(spacing: 8) {
                                     Text("推理")
                                         .font(.subheadline)
@@ -61,11 +66,6 @@ struct ModelPickerView: View {
                                         let active = store.reasoningEffort(for: m) == key
                                         Button {
                                             store.setModelReasoning(m, level: key)
-                                            if m == store.selectedModel {
-                                                store.deepThinking = key != "off"
-                                                store.persist()
-                                                store.syncSettings()
-                                            }
                                         } label: {
                                             Text(label)
                                                 .font(.system(size: 16, weight: active ? .bold : .regular))
@@ -105,6 +105,10 @@ struct ModelPickerView: View {
         }
         .captureColorSchemeBackground()
         .navigationTitle("模型")
+        .onChange(of: store.deepThinking) { _, _ in
+            store.persist()
+            store.syncSettings()
+        }
         .alert("自定义模型名称", isPresented: Binding(
             get: { editingModel != nil },
             set: { if !$0 { editingModel = nil } }
