@@ -60,7 +60,7 @@ struct ConversationListView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.25)) { showMenu = true }
+                        openWithHaptic()
                     } label: {
                         Image(systemName: "gearshape")
                     }
@@ -99,12 +99,16 @@ struct ConversationListView: View {
                     Color.black.opacity(0.45)
                         .ignoresSafeArea()
                         .onTapGesture { closeMenu() }
+                        .transition(.opacity)
                     SideMenuView(
                         onClose: closeMenu,
                         onOpen: openDestination,
                         onNewConversation: newConversationFromMenu
                     )
                     .frame(width: min(UIScreen.main.bounds.width * 0.82, 340))
+                    .frame(maxHeight: .infinity)
+                    .background(AppTheme.background(colorScheme).ignoresSafeArea())
+                    .ignoresSafeArea(edges: .vertical)
                     .transition(.move(edge: .leading))
                 }
                 .zIndex(30)
@@ -114,11 +118,11 @@ struct ConversationListView: View {
             DragGesture(minimumDistance: 30)
                 .onEnded { value in
                     if !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
-                        withAnimation(.easeInOut(duration: 0.25)) { showMenu = true }
+                        openWithHaptic()
                     }
                 }
         )
-        .animation(.easeInOut(duration: 0.25), value: showMenu)
+        .animation(.spring(response: 0.36, dampingFraction: 0.82), value: showMenu)
         .sheet(item: $menuDestination) { dest in
             switch dest {
             case .providers:
@@ -163,20 +167,25 @@ struct ConversationListView: View {
         }
     }
 
+    private func openWithHaptic() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = true }
+    }
+
     private func closeMenu() {
-        withAnimation(.easeInOut(duration: 0.25)) { showMenu = false }
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
     }
 
     private func openDestination(_ dest: MenuDestination) {
         closeMenu()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             menuDestination = dest
         }
     }
 
     private func newConversationFromMenu() {
         closeMenu()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let c = store.newConversation()
             path = [c.id]
         }
