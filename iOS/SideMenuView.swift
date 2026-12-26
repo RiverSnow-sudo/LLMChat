@@ -44,7 +44,7 @@ struct SideMenuView: View {
                     menuRow(icon: "cpu", title: "模型提供商", subtitle: "\(configuredCount) 个已配置") {
                         onOpen(.providers)
                     }
-                    menuRow(icon: "sparkles", title: "当前模型", subtitle: store.selectedModel.isEmpty ? "未选择" : store.selectedModel) {
+                    menuRow(icon: "sparkles", title: "当前模型", subtitle: store.selectedModel.isEmpty ? "未选择" : store.displayName(for: store.selectedModel)) {
                         onOpen(.model)
                     }
                     menuRow(icon: "brain", title: "模型记忆", subtitle: memoryCount == 0 ? "未设置" : "\(memoryCount) 个模型有记忆") {
