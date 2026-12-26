@@ -245,39 +245,39 @@ struct ChatView: View {
                         .transition(.opacity)
                 }
                 AttachmentPanel(
-                    onPhoto: {
-                        withAnimation { showAttachPanel = false }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPhotoPicker = true }
-                    },
-                    onCamera: {
-                        withAnimation { showAttachPanel = false }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showCamera = true }
-                    },
-                    onFile: {
-                        withAnimation { showAttachPanel = false }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
-                    },
-                    onConnector: {
-                        withAnimation { showAttachPanel = false }
-                        store.lastError = "连接器暂不支持"
-                    },
-                    onMention: {
-                        withAnimation { showAttachPanel = false }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
-                    },
-                    onSideQuestion: {
-                        withAnimation { showAttachPanel = false }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { activeSheet = .sideQuestion }
-                    },
-                    onScheduled: {
-                        withAnimation { showAttachPanel = false }
-                        store.lastError = "定时任务暂不支持"
-                    },
-                    onDismiss: {
-                        withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
-                            showAttachPanel = false
+                        onPhoto: {
+                            withAnimation { showAttachPanel = false }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPhotoPicker = true }
+                        },
+                        onCamera: {
+                            withAnimation { showAttachPanel = false }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showCamera = true }
+                        },
+                        onFile: {
+                            withAnimation { showAttachPanel = false }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
+                        },
+                        onConnector: {
+                            withAnimation { showAttachPanel = false }
+                            store.lastError = "连接器暂不支持"
+                        },
+                        onMention: {
+                            withAnimation { showAttachPanel = false }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
+                        },
+                        onSideQuestion: {
+                            withAnimation { showAttachPanel = false }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { activeSheet = .sideQuestion }
+                        },
+                        onScheduled: {
+                            withAnimation { showAttachPanel = false }
+                            store.lastError = "定时任务暂不支持"
+                        },
+                        onDismiss: {
+                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                                showAttachPanel = false
+                            }
                         }
-                    }
                 )
                 .offset(y: showAttachPanel ? 0 : 460)
                 .scaleEffect(showAttachPanel ? 1 : 0.94, anchor: .bottom)
@@ -309,40 +309,6 @@ struct ChatView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-
-                    Divider()
-                        .frame(height: 24)
-                        .opacity(0.35)
-
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        store.deepThinking.toggle()
-                        store.persist()
-                        store.syncSettings()
-                    } label: {
-                        Image(systemName: "brain")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(store.deepThinking ? Color.accentColor : Color.secondary)
-                            .frame(width: 26, height: 30)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("深度思考")
-
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        store.webSearch.toggle()
-                        store.persist()
-                        store.syncSettings()
-                    } label: {
-                        Image(systemName: "globe")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(store.webSearch ? Color.accentColor : Color.secondary)
-                            .frame(width: 26, height: 30)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("联网搜索")
                 }
                 .modifier(HeaderGlassModifier())
             }

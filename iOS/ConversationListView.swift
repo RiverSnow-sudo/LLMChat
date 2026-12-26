@@ -120,7 +120,7 @@ struct ConversationListView: View {
                             Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
                         }
                         .frame(width: 17, alignment: .leading)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                     }
                     .accessibilityLabel("设置")
