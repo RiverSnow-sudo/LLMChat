@@ -13,6 +13,8 @@ final class ChatStore: ObservableObject {
     @Published var deepThinking = false
     @Published var webSearch = false
     @Published var searchConfig = SearchConfig()
+    @Published var modelMemories: [String: String] = [:]
+    @Published var autoMemory: Bool = true
     private let convURL: URL
     init() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -22,6 +24,7 @@ final class ChatStore: ObservableObject {
         loadSelection()
         loadSystemPrompt()
         loadSearchOptions()
+        loadMemory()
         if selectedProviderID == nil { selectedProviderID = providers.first?.id }
         if selectedModel.isEmpty { selectedModel = providers.first?.models.first ?? "" }
         SyncManager.shared.onReceiveConversations = { [weak self] list in
@@ -76,18 +79,20 @@ final class ChatStore: ObservableObject {
     var appSettings: AppSettings {
         AppSettings(systemPrompt: systemPrompt, deepThinking: deepThinking, webSearch: webSearch,
                     selectedProviderID: selectedProviderID, selectedModel: selectedModel,
-                    searchConfig: searchConfig)
+                    searchConfig: searchConfig, modelMemories: modelMemories, autoMemory: autoMemory)
     }
     func syncSettings() {
         SyncManager.shared.sendSettings(appSettings)
     }
-    func applySettings(_ s: AppSettings) {
+    private func applySettings(_ s: AppSettings) {
         systemPrompt = s.systemPrompt
         deepThinking = s.deepThinking
         webSearch = s.webSearch
         selectedProviderID = s.selectedProviderID
         selectedModel = s.selectedModel
         searchConfig = s.searchConfig
+        modelMemories = s.modelMemories
+        autoMemory = s.autoMemory
         persist()
     }
     var displayConversations: [Conversation] {
@@ -128,6 +133,28 @@ final class ChatStore: ObservableObject {
             searchConfig = cfg
         }
     }
+    private func loadMemory() {
+        autoMemory = UserDefaults.standard.object(forKey: "autoMemory") as? Bool ?? true
+        if let s = UserDefaults.standard.string(forKey: "modelMemories"),
+           let d = s.data(using: .utf8),
+           let list = try? JSONDecoder().decode([String: String].self, from: d) {
+            modelMemories = list
+        }
+    }
+    func modelMemory(for model: String) -> String {
+        modelMemories[model] ?? ""
+    }
+    func setModelMemory(_ model: String, memory: String) {
+        guard !model.isEmpty else { return }
+        let trimmed = memory.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            modelMemories.removeValue(forKey: model)
+        } else {
+            modelMemories[model] = trimmed
+        }
+        persist()
+        syncSettings()
+    }
     func persist() {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
@@ -143,6 +170,10 @@ final class ChatStore: ObservableObject {
         if let d = try? JSONEncoder().encode(searchConfig), let s = String(data: d, encoding: .utf8) {
             KeychainStore.save(s, key: "searchConfig")
         }
+        if let d = try? JSONEncoder().encode(modelMemories), let s = String(data: d, encoding: .utf8) {
+            UserDefaults.standard.set(s, forKey: "modelMemories")
+        }
+        UserDefaults.standard.set(autoMemory, forKey: "autoMemory")
     }
     func persistAndSync() {
         persist()
@@ -176,6 +207,18 @@ final class ChatStore: ObservableObject {
         conversations.removeAll { $0.id == id }
         persistAndSync()
     }
+    func setConversationSystemPrompt(_ id: UUID, prompt: String) {
+        guard let i = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[i].systemPrompt = prompt
+        conversations[i].updatedAt = Date()
+        persistAndSync()
+    }
+    func setConversationAvatar(_ id: UUID, base64: String?) {
+        guard let i = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[i].avatarBase64 = base64
+        conversations[i].updatedAt = Date()
+        persistAndSync()
+    }
     func renameConversation(_ id: UUID, title: String) {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, let i = conversations.firstIndex(where: { $0.id == id }) else { return }
@@ -193,9 +236,6 @@ final class ChatStore: ObservableObject {
         guard let i = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
         conversations[i].messages.append(message)
         conversations[i].updatedAt = Date()
-        if conversations[i].title == "新对话", message.role == "user" {
-            conversations[i].title = String(message.content.prefix(20))
-        }
         persistAndSync()
     }
     func streamSideQuestion(_ question: String, conversationID: UUID) -> AsyncThrowingStream<StreamDelta, Error> {
@@ -210,16 +250,18 @@ final class ChatStore: ObservableObject {
             return AsyncThrowingStream { $0.finish() }
         }
         var messages = conversations.first { $0.id == conversationID }?.messages ?? []
-        let sys = systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let convPrompt = conversations.first { $0.id == conversationID }?.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let sys = convPrompt.isEmpty ? systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) : convPrompt
         if !sys.isEmpty { messages.insert(ChatMessage(role: "system", content: sys), at: 0) }
+        insertMemory(for: selectedModel, into: &messages)
         messages.append(ChatMessage(role: "user", content: trimmed))
         let client = LLMClient(provider: provider)
         let thinking = deepThinking
         return client.stream(model: selectedModel, messages: messages, thinking: thinking)
     }
-    func send(_ text: String, conversationID: UUID) {
+    func send(_ text: String, conversationID: UUID, attachments: [ChatAttachment] = []) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isStreaming else { return }
+        guard !trimmed.isEmpty || !attachments.isEmpty, !isStreaming else { return }
         guard let provider = providers.first(where: { $0.id == selectedProviderID }) ?? providers.first else {
             lastError = "请先在设置里添加 API 服务商"
             return
@@ -229,20 +271,26 @@ final class ChatStore: ObservableObject {
             lastError = "请先选择模型"
             return
         }
-        if webSearch, searchConfig.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            lastError = "请先在设置里填写联网搜索 API Key"
+        let deepSeekSearchProvider: ProviderConfig? = providers.first(where: { $0.authStyle == .deepseekAccount && !$0.apiKey.isEmpty })
+            ?? providers.first(where: { ($0.name.lowercased().contains("deepseek") || $0.baseURL.lowercased().contains("deepseek")) && !$0.apiKey.isEmpty })
+        if webSearch, deepSeekSearchProvider == nil {
+            lastError = "联网搜索需要 DeepSeek 服务商或 DeepSeek Harness 账号"
             return
         }
         lastError = nil
-        append(ChatMessage(role: "user", content: trimmed), to: conversationID)
+        let userMessage = ChatMessage(role: "user", content: trimmed,
+                                      attachments: attachments.isEmpty ? nil : attachments)
+        append(userMessage, to: conversationID)
         let history = conversations.first { $0.id == conversationID }?.messages ?? []
-        let sys = systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let convPrompt = conversations.first { $0.id == conversationID }?.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let sys = convPrompt.isEmpty ? systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) : convPrompt
         var requestMessages = history
         if !sys.isEmpty { requestMessages.insert(ChatMessage(role: "system", content: sys), at: 0) }
+        insertMemory(for: model, into: &requestMessages)
         let client = LLMClient(provider: provider)
         let useThinking = deepThinking
         let useSearch = webSearch
-        let cfg = searchConfig
+        let searchProvider = deepSeekSearchProvider
         isStreaming = true
         streamingText = ""
         streamingReasoning = ""
@@ -251,7 +299,9 @@ final class ChatStore: ObservableObject {
             var messages = requestMessages
             if useSearch {
                 do {
-                    let results = try await WebSearchClient(config: cfg).search(trimmed)
+                    guard let sp = searchProvider else { throw WebSearchError.missingKey }
+                    let query = trimmed.isEmpty ? "描述这张图片或文件的内容" : trimmed
+                    let results = try await DeepSeekSearchClient(provider: sp).search(query)
                     if !results.isEmpty {
                         let searchMsg = ChatMessage(role: "system", content: "以下是联网搜索结果，请结合结果回答并注明来源：\n\n\(results)")
                         if messages.first?.role == "system" {
@@ -284,6 +334,124 @@ final class ChatStore: ObservableObject {
             self.isStreaming = false
             self.streamingText = ""
             self.streamingReasoning = ""
+            await self.generateTitleIfNeeded(for: conversationID)
+            await self.updateMemoryIfNeeded(for: conversationID, model: model)
         }
+    }
+
+    /// 把该模型专属的记忆作为系统消息插入请求。
+    private func insertMemory(for model: String, into messages: inout [ChatMessage]) {
+        let mem = (modelMemories[model] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mem.isEmpty else { return }
+        let msg = ChatMessage(role: "system", content: "以下是你记住的关于用户的信息，回答时可以自然利用，不必刻意提及：\n\(mem)")
+        if messages.first?.role == "system" {
+            messages.insert(msg, at: 1)
+        } else {
+            messages.insert(msg, at: 0)
+        }
+    }
+
+    /// 每轮回复结束后，让当前模型更新自己那份记忆。
+    private func updateMemoryIfNeeded(for conversationID: UUID, model: String) async {
+        guard autoMemory, !model.isEmpty else { return }
+        guard let provider = providers.first(where: { $0.id == selectedProviderID }) ?? providers.first else { return }
+        guard let conv = conversations.first(where: { $0.id == conversationID }) else { return }
+        let lastUser = conv.messages.last(where: { $0.role == "user" })?.content ?? ""
+        let lastReply = conv.messages.last(where: { $0.role == "assistant" })?.content ?? ""
+        guard !lastUser.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let existing = (modelMemories[model] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let prompt: String
+        if existing.isEmpty {
+            prompt = """
+            请从下面这段对话中提取值得长期记住的关于用户的信息（比如称呼、年级、常学科目、学习目标、偏好和习惯等）。用简短的中文条目列出，每条一行，总长度不超过 800 字。如果没有任何值得记住的信息，只回复：无。
+
+            用户：\(String(lastUser.prefix(600)))
+            助手：\(String(lastReply.prefix(600)))
+            """
+        } else {
+            prompt = """
+            下面是你目前记住的关于用户的信息：
+            \(existing)
+
+            这是最新一轮对话：
+            用户：\(String(lastUser.prefix(600)))
+            助手：\(String(lastReply.prefix(600)))
+
+            请更新记忆：保留仍然有效的内容，补充新的信息，删除已经过时的内容。用简短的中文条目列出，每条一行，总长度不超过 800 字。不需要改动就原样输出。只输出记忆内容本身。
+            """
+        }
+        var raw = ""
+        do {
+            for try await delta in LLMClient(provider: provider).stream(
+                model: model,
+                messages: [ChatMessage(role: "user", content: prompt)],
+                thinking: false
+            ) {
+                if let c = delta.content { raw += c }
+            }
+        } catch {
+            return
+        }
+        var updated = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated = updated.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”'‘’「」『』`"))
+        if updated == "无" || updated == "无。" || updated == "无记忆" || updated == "None" { return }
+        guard !updated.isEmpty, updated != existing else { return }
+        if updated.count > 2000 { updated = String(updated.prefix(2000)) }
+        modelMemories[model] = updated
+        persist()
+        syncSettings()
+    }
+
+    /// 对话还没有正式标题时，让模型根据第一轮对话起一个简短标题；失败则用第一句用户消息兜底。
+    private func generateTitleIfNeeded(for conversationID: UUID) async {
+        guard let conv = conversations.first(where: { $0.id == conversationID }),
+              conv.title == "新对话" else { return }
+        guard let provider = providers.first(where: { $0.id == selectedProviderID }) ?? providers.first,
+              !selectedModel.isEmpty else { return }
+        let firstUser = conv.messages.first(where: { $0.role == "user" })?.content ?? ""
+        let lastReply = conv.messages.last(where: { $0.role == "assistant" })?.content ?? ""
+        let userText = firstUser.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "（用户发送了图片或文件）" : String(firstUser.prefix(400))
+        let prompt = """
+        请根据下面的对话起一个简短标题。要求：不超过 12 个字，使用中文，只输出标题本身，不要引号、标点、序号和解释。
+
+        用户：\(userText)
+        助手：\(String(lastReply.prefix(400)))
+        """
+        var raw = ""
+        do {
+            for try await delta in LLMClient(provider: provider).stream(
+                model: selectedModel,
+                messages: [ChatMessage(role: "user", content: prompt)],
+                thinking: false
+            ) {
+                if let c = delta.content { raw += c }
+            }
+        } catch {
+            raw = ""
+        }
+        var title = Self.cleanTitle(raw)
+        if title.isEmpty {
+            title = Self.cleanTitle(String(firstUser.prefix(20)))
+        }
+        guard !title.isEmpty,
+              let i = conversations.firstIndex(where: { $0.id == conversationID }),
+              conversations[i].title == "新对话" else { return }
+        conversations[i].title = title
+        conversations[i].updatedAt = Date()
+        persistAndSync()
+    }
+
+    private static func cleanTitle(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let firstLine = s.split(whereSeparator: { $0.isNewline }).first {
+            s = String(firstLine)
+        }
+        let junk = CharacterSet(charactersIn: " \t\"“”'‘’「」『』《》【】*#`：:。，,、！!？?")
+        s = s.trimmingCharacters(in: junk)
+        if s.hasPrefix("标题") {
+            s = String(s.dropFirst(2)).trimmingCharacters(in: junk)
+        }
+        if s.count > 20 { s = String(s.prefix(20)) }
+        return s
     }
 }
