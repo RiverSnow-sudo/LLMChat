@@ -5,8 +5,6 @@ struct ProviderSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ProviderConfig?
     @State private var showPresetPicker = false
-    @AppStorage("themeMode") private var themeMode = "system"
-    @AppStorage("developerMode") private var developerMode = false
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var account = DeepSeekAccountManager.shared
     private var isDeepSeekSignedIn: Bool {
@@ -105,73 +103,6 @@ struct ProviderSettingsView: View {
                     }
                 }
 
-                Section("模型") {
-                    NavigationLink {
-                        ModelPickerView()
-                    } label: {
-                        HStack {
-                            Text("当前模型")
-                            Spacer()
-                            Text(store.selectedModel.isEmpty ? "未选择" : store.displayName(for: store.selectedModel))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    NavigationLink {
-                        ModelMemoryView()
-                    } label: {
-                        HStack {
-                            Text("模型记忆")
-                            Spacer()
-                            let count = store.modelMemories.values.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count
-                            Text(count == 0 ? "未设置" : "\(count) 个模型")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Section("对话设置") {
-                    NavigationLink {
-                        SystemPromptView()
-                    } label: {
-                        HStack {
-                            Text("System Prompt")
-                            Spacer()
-                            Text(store.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未设置" : "已设置")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Section("联网搜索") {
-                    Text("使用 DeepSeek 原生搜索，需要 DeepSeek 服务商或 DeepSeek Harness 账号。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Section("外观") {
-                    Picker("深色模式", selection: $themeMode) {
-                        Text("跟随系统").tag("system")
-                        Text("浅色").tag("light")
-                        Text("深色").tag("dark")
-                    }
-                }
-                Section {
-                    Toggle("开发者模式", isOn: $developerMode)
-                    if developerMode {
-                        NavigationLink {
-                            CrashLogsView()
-                        } label: {
-                            HStack {
-                                Text("崩溃日志")
-                                Spacer()
-                                Text("\(CrashLogger.shared.logFiles().count) 条")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } header: {
-                    Text("开发者")
-                } footer: {
-                    Text("崩溃时自动保存日志，保留 7 天后自动删除。开发者模式只影响是否显示日志入口。")
-                }
             }
             .appScreenBackground(colorScheme)
             .navigationTitle("API 设置")
