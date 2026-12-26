@@ -2,6 +2,7 @@ import SwiftUI
 struct ModelPickerView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         List {
             if store.providers.isEmpty {
@@ -19,6 +20,7 @@ struct ModelPickerView: View {
                             store.selectedProviderID = p.id
                             store.selectedModel = m
                             store.persist()
+                            store.syncSettings()
                             dismiss()
                         } label: {
                             HStack {
@@ -34,6 +36,7 @@ struct ModelPickerView: View {
                 }
             }
         }
+        .captureColorSchemeBackground()
         .navigationTitle("选择模型")
     }
 }
