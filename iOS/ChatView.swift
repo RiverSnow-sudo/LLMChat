@@ -17,10 +17,10 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var showCamera = false
     @State private var showAttachPanel = false
-    @State private var inputHidden = false
     @State private var photoItem: PhotosPickerItem?
     @State private var editMessage: ChatMessage?
     @State private var editText = ""
+    @FocusState private var inputFocused: Bool
     @AppStorage("autoReadReplies") private var autoRead = false
 
     private var conversation: Conversation? {
@@ -97,18 +97,16 @@ struct ChatView: View {
                     .padding(.bottom, 150)
                 }
                 .modifier(NoTopScrollEdgeEffect())
+                .scrollDismissesKeyboard(.immediately)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 12)
                         .onChanged { value in
-                            if value.translation.height > 25 {
-                                hideInput()
-                            } else if value.translation.height < -25 {
-                                showInput()
+                            if abs(value.translation.height) > 10 {
+                                inputFocused = false
                             }
                         }
                 )
                 .onTapGesture {
-                    showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
                 .onAppear {
@@ -117,14 +115,12 @@ struct ChatView: View {
                     }
                 }
                 .onChange(of: conversation?.messages.count ?? 0) { _, _ in
-                    showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     if autoRead, let last = conversation?.messages.last, last.role == "assistant" {
                         SpeechReader.shared.speak(last.content)
                     }
                 }
                 .onChange(of: store.streamingText) { _, _ in
-                    showInput()
                     proxy.scrollTo("bottom", anchor: .bottom)
                 }
                 .onChange(of: store.lastError) { _, err in
@@ -189,6 +185,7 @@ struct ChatView: View {
                     TextField("发消息", text: $input, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.plain)
+                        .focused($inputFocused)
 
                     if store.isStreaming {
                         Button {
@@ -223,9 +220,6 @@ struct ChatView: View {
             .padding(.horizontal, 8)
             .padding(.top, 4)
             .padding(.bottom, 2)
-            .offset(y: inputHidden ? 180 : 0)
-            .opacity(inputHidden ? 0 : 1)
-            .allowsHitTesting(!inputHidden)
             .onChange(of: store.deepThinking) { _, _ in
                 store.persist()
                 store.syncSettings()
@@ -236,7 +230,6 @@ struct ChatView: View {
             }
         }
         .background(AppTheme.background(colorScheme).ignoresSafeArea())
-        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: inputHidden)
         .overlay {
             ZStack(alignment: .bottom) {
                 if showAttachPanel {
@@ -319,7 +312,7 @@ struct ChatView: View {
                     Button {
                         activeSheet = .model
                     } label: {
-                        Label("模型：\(store.selectedModel.isEmpty ? "未选择" : store.selectedModel)", systemImage: "cpu")
+                        Label("模型：\(store.selectedModel.isEmpty ? "未选择" : store.displayName(for: store.selectedModel))", systemImage: "cpu")
                     }
                     Button {
                         activeSheet = .sideQuestion
@@ -401,8 +394,8 @@ struct ChatView: View {
                 NavigationStack {
                     ModelPickerView()
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("取消") { activeSheet = nil }
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("完成") { activeSheet = nil }
                             }
                         }
                 }
@@ -425,18 +418,6 @@ struct ChatView: View {
                     activeSheet = nil
                 }
             }
-        }
-    }
-
-    private func hideInput() {
-        if !inputHidden {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = true }
-        }
-    }
-
-    private func showInput() {
-        if inputHidden {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = false }
         }
     }
 
