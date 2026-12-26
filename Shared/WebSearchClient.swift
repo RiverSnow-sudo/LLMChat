@@ -14,7 +14,7 @@ enum WebSearchError: LocalizedError {
     case httpError(Int, String)
     var errorDescription: String? {
         switch self {
-        case .missingKey: return "请先在设置里填写联网搜索 API Key"
+        case .missingKey: return "联网搜索需要 DeepSeek 服务商或 DeepSeek Harness 账号"
         case .invalidURL: return "搜索服务地址无效"
         case .badResponse: return "搜索服务返回异常"
         case .httpError(let c, let b): return "搜索 HTTP \(c)：\(String(b.prefix(200)))"
