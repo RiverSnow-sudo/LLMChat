@@ -15,23 +15,31 @@ struct BottomTabBar: View {
     }
 
     var body: some View {
+        Group {
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 8) {
+                    barContent
+                        .modifier(BottomBarGlass())
+                }
+            } else {
+                barContent
+                    .modifier(BottomBarGlass())
+            }
+        }
+        .padding(.horizontal, 36)
+        .padding(.bottom, 6)
+    }
+
+    private var barContent: some View {
         GeometryReader { geo in
             let itemWidth = (geo.size.width - 10) / 2
             let baseX = selected == .menu ? itemWidth : 0
             let x = min(max(baseX + dragOffset, 0), itemWidth)
-            ZStack(alignment: .leading) {
+            ZStack(alignment: .topLeading) {
                 Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: colorScheme == .dark
-                                ? [Color.white.opacity(0.22), Color.white.opacity(0.08)]
-                                : [Color.white.opacity(0.85), Color.white.opacity(0.5)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .fill(Color.clear)
                     .frame(width: itemWidth, height: geo.size.height - 10)
+                    .modifier(TabThumbGlass(colorScheme: colorScheme))
                     .offset(x: x + 5, y: 5)
                     .animation(isDragging ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selected)
                     .animation(isDragging ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: dragOffset)
@@ -60,9 +68,6 @@ struct BottomTabBar: View {
             )
         }
         .frame(height: 56)
-        .modifier(BottomBarGlass())
-        .padding(.horizontal, 36)
-        .padding(.bottom, 6)
     }
 
     private func tabButton(icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -88,6 +93,30 @@ private struct BottomBarGlass: ViewModifier {
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
                 .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 6)
+        }
+    }
+}
+
+private struct TabThumbGlass: ViewModifier {
+    let colorScheme: ColorScheme
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular.tint(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.5)).interactive(), in: Capsule())
+        } else {
+            content
+                .background(
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: colorScheme == .dark
+                                ? [Color.white.opacity(0.22), Color.white.opacity(0.08)]
+                                : [Color.white.opacity(0.85), Color.white.opacity(0.5)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                )
+                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
         }
     }
 }
