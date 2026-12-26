@@ -69,9 +69,6 @@ struct ConversationListView: View {
             .navigationDestination(for: UUID.self) { id in
                 ChatView(conversationID: id)
             }
-            .sheet(isPresented: $showSettings) {
-                ProviderSettingsView()
-            }
             .sheet(item: $quickViewTarget) { conv in
                 ConversationQuickView(conversation: conv)
             }
@@ -86,6 +83,9 @@ struct ConversationListView: View {
                     renameTarget = nil
                 }
             }
+        }
+        .sheet(isPresented: $showSettings) {
+            ProviderSettingsView()
         }
     }
 }
