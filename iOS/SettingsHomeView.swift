@@ -140,6 +140,9 @@ struct SettingsHomeView: View {
                 store.persist()
                 store.syncSettings()
             }
+            .onChange(of: developerMode) { _, isOn in
+                if !isOn { CrashLogger.shared.deleteAll() }
+            }
             .onAppear {
                 let token = store.providers.first(where: { $0.authStyle == .deepseekAccount })?.apiKey ?? ""
                 if !token.isEmpty { account.refresh(token: token) }
