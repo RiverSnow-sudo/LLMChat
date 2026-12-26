@@ -2,7 +2,8 @@ import SwiftUI
 struct ConversationListView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.colorScheme) private var colorScheme
-    @State private var showSettings = false
+    @State private var showMenu = false
+    @State private var menuDestination: MenuDestination?
     @State private var path: [UUID] = []
     @State private var renameTarget: Conversation?
     @State private var renameText = ""
@@ -58,7 +59,7 @@ struct ConversationListView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        showSettings = true
+                        withAnimation(.easeInOut(duration: 0.25)) { showMenu = true }
                     } label: {
                         Image(systemName: "gearshape")
                     }
@@ -91,8 +92,92 @@ struct ConversationListView: View {
                 }
             }
         }
-        .sheet(isPresented: $showSettings) {
-            ProviderSettingsView()
+        .overlay {
+            if showMenu {
+                ZStack(alignment: .leading) {
+                    Color.black.opacity(0.45)
+                        .ignoresSafeArea()
+                        .onTapGesture { closeMenu() }
+                    SideMenuView(
+                        onClose: closeMenu,
+                        onOpen: openDestination,
+                        onNewConversation: newConversationFromMenu
+                    )
+                    .frame(width: min(UIScreen.main.bounds.width * 0.82, 340))
+                    .transition(.move(edge: .leading))
+                }
+                .zIndex(30)
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    if !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
+                        withAnimation(.easeInOut(duration: 0.25)) { showMenu = true }
+                    }
+                }
+        )
+        .animation(.easeInOut(duration: 0.25), value: showMenu)
+        .sheet(item: $menuDestination) { dest in
+            switch dest {
+            case .providers:
+                ProviderSettingsView()
+            case .model:
+                NavigationStack {
+                    ModelPickerView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { menuDestination = nil }
+                            }
+                        }
+                }
+            case .memory:
+                NavigationStack {
+                    ModelMemoryView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { menuDestination = nil }
+                            }
+                        }
+                }
+            case .systemPrompt:
+                NavigationStack {
+                    SystemPromptView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { menuDestination = nil }
+                            }
+                        }
+                }
+            case .crashLogs:
+                NavigationStack {
+                    CrashLogsView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { menuDestination = nil }
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    private func closeMenu() {
+        withAnimation(.easeInOut(duration: 0.25)) { showMenu = false }
+    }
+
+    private func openDestination(_ dest: MenuDestination) {
+        closeMenu()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            menuDestination = dest
+        }
+    }
+
+    private func newConversationFromMenu() {
+        closeMenu()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            let c = store.newConversation()
+            path = [c.id]
         }
     }
 }
