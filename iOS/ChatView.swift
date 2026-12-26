@@ -605,7 +605,7 @@ struct MessageRow: View {
     let message: ChatMessage
     var avatarBase64: String? = nil
     var onEditResend: ((ChatMessage) -> Void)? = nil
-    @State private var showReasoning = false
+    @AppStorage("showReasoning") private var showReasoning = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let atts = message.attachments, !atts.isEmpty {
@@ -621,30 +621,18 @@ struct MessageRow: View {
                     }
                 }
             }
-            if let r = message.reasoning, !r.isEmpty {
+            if showReasoning, let r = message.reasoning, !r.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            showReasoning.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "brain")
-                            Text(showReasoning ? "收起思考" : "思考过程")
-                            Image(systemName: showReasoning ? "chevron.up" : "chevron.down")
-                                .font(.caption2)
-                            Spacer()
-                        }
+                    HStack(spacing: 4) {
+                        Image(systemName: "brain")
+                        Text("思考过程")
+                        Spacer()
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    MarkdownContentView(text: r)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if showReasoning {
-                        MarkdownContentView(text: r)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .padding(10)
                 .background(Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
