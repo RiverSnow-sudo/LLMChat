@@ -18,8 +18,7 @@ struct SettingsHomeView: View {
     }
     private var accountValue: String {
         if isSignedIn {
-            let name = account.profile?.name ?? ""
-            return name.isEmpty ? "已登录" : name
+            return account.profile?.name?.isEmpty == false ? account.profile!.name! : "已登录"
         }
         return account.isSigningIn ? "登录中…" : "未登录"
     }
@@ -111,7 +110,14 @@ struct SettingsHomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 40)
+                .padding(.bottom, 110)
+            }
+            .overlay(alignment: .bottom) {
+                BottomTabBar(
+                    selected: .menu,
+                    onChats: { dismiss() },
+                    onMenu: { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                )
             }
             .background(AppTheme.background(colorScheme).ignoresSafeArea())
             .navigationTitle("模型设置")
@@ -125,10 +131,8 @@ struct SettingsHomeView: View {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .frame(width: 36, height: 36)
-                            .background(
-                                Circle().fill(colorScheme == .dark ? Color(white: 0.22) : Color(.systemGray5))
-                            )
+                            .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel("返回")
                 }

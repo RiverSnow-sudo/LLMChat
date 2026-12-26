@@ -4,13 +4,13 @@ struct ConversationListView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.colorScheme) private var colorScheme
     @State private var showMenu = false
-    @State private var showSettingsPage = false
     @State private var menuDestination: MenuDestination?
     @State private var path: [UUID] = []
     @State private var renameTarget: Conversation?
     @State private var renameText = ""
     @State private var quickViewTarget: Conversation?
     @State private var searchText = ""
+    @State private var showSettingsPage = false
 
     private var items: [Conversation] { store.displayConversations }
     private var menuWidth: CGFloat { min(UIScreen.main.bounds.width * 0.82, 340) }
@@ -67,6 +67,7 @@ struct ConversationListView: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
+            .contentMargins(.bottom, 76, for: .scrollContent)
             .appScreenBackground(colorScheme)
             .navigationTitle("对话")
             .toolbar {
@@ -74,17 +75,13 @@ struct ConversationListView: View {
                     Button {
                         openWithHaptic()
                     } label: {
-                        ZStack {
-                            Circle()
-                                .fill(colorScheme == .dark ? Color(white: 0.22) : Color(.systemGray5))
-                                .frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Capsule().fill(Color.primary).frame(width: 15, height: 2.4)
-                                Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
-                            }
-                            .frame(width: 17, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(Color.primary).frame(width: 15, height: 2.4)
+                            Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
                         }
+                        .frame(width: 17, alignment: .leading)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
                     }
                     .accessibilityLabel("设置")
                 }
@@ -116,9 +113,10 @@ struct ConversationListView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             if path.isEmpty && !showMenu {
                 BottomTabBar(
+                    selected: .chats,
                     onChats: {
                         withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
                         if !path.isEmpty { path = [] }
@@ -129,6 +127,7 @@ struct ConversationListView: View {
                     }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
         .overlay {
@@ -158,7 +157,7 @@ struct ConversationListView: View {
         .simultaneousGesture(
             DragGesture(minimumDistance: 30)
                 .onEnded { value in
-                    if !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
+                    if path.isEmpty, !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
                         openWithHaptic()
                     }
                 }
