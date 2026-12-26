@@ -29,6 +29,9 @@ final class ChatStore: ObservableObject {
     @Published var searchConfig = SearchConfig()
     @Published var modelMemories: [String: String] = [:]
     @Published var autoMemory: Bool = true
+    @Published var modelAliases: [String: String] = [:]
+    @Published var reasoningEffort: String = "high"
+    @Published var modelReasoning: [String: String] = [:]
     @Published var pendingSends: [QueuedSend] = []
     private var replyTask: Task<Void, Never>?
     private let convURL: URL
@@ -95,7 +98,9 @@ final class ChatStore: ObservableObject {
     var appSettings: AppSettings {
         AppSettings(systemPrompt: systemPrompt, deepThinking: deepThinking, webSearch: webSearch,
                     selectedProviderID: selectedProviderID, selectedModel: selectedModel,
-                    searchConfig: searchConfig, modelMemories: modelMemories, autoMemory: autoMemory)
+                    searchConfig: searchConfig, modelMemories: modelMemories, autoMemory: autoMemory,
+                    modelAliases: modelAliases, reasoningEffort: reasoningEffort,
+                    modelReasoning: modelReasoning)
     }
     func syncSettings() {
         SyncManager.shared.sendSettings(appSettings)
@@ -109,6 +114,9 @@ final class ChatStore: ObservableObject {
         searchConfig = s.searchConfig
         modelMemories = s.modelMemories
         autoMemory = s.autoMemory
+        modelAliases = s.modelAliases
+        reasoningEffort = s.reasoningEffort
+        modelReasoning = s.modelReasoning
         persist()
     }
     var displayConversations: [Conversation] {
@@ -151,6 +159,17 @@ final class ChatStore: ObservableObject {
     }
     private func loadMemory() {
         autoMemory = UserDefaults.standard.object(forKey: "autoMemory") as? Bool ?? true
+        reasoningEffort = UserDefaults.standard.string(forKey: "reasoningEffort") ?? "high"
+        if let s = UserDefaults.standard.string(forKey: "modelReasoning"),
+           let d = s.data(using: .utf8),
+           let list = try? JSONDecoder().decode([String: String].self, from: d) {
+            modelReasoning = list
+        }
+        if let s = UserDefaults.standard.string(forKey: "modelAliases"),
+           let d = s.data(using: .utf8),
+           let list = try? JSONDecoder().decode([String: String].self, from: d) {
+            modelAliases = list
+        }
         if let s = UserDefaults.standard.string(forKey: "modelMemories"),
            let d = s.data(using: .utf8),
            let list = try? JSONDecoder().decode([String: String].self, from: d) {
@@ -159,6 +178,36 @@ final class ChatStore: ObservableObject {
     }
     func modelMemory(for model: String) -> String {
         modelMemories[model] ?? ""
+    }
+    func displayName(for model: String) -> String {
+        let alias = (modelAliases[model] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return alias.isEmpty ? model : alias
+    }
+    func setReasoningEffort(_ effort: String) {
+        reasoningEffort = effort
+        persist()
+        syncSettings()
+    }
+    func reasoningEffort(for model: String) -> String {
+        let v = (modelReasoning[model] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return v.isEmpty ? "high" : v
+    }
+    func setModelReasoning(_ model: String, level: String) {
+        guard !model.isEmpty else { return }
+        modelReasoning[model] = level
+        persist()
+        syncSettings()
+    }
+    func setModelAlias(_ model: String, alias: String) {
+        guard !model.isEmpty else { return }
+        let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            modelAliases.removeValue(forKey: model)
+        } else {
+            modelAliases[model] = trimmed
+        }
+        persist()
+        syncSettings()
     }
     func setModelMemory(_ model: String, memory: String) {
         guard !model.isEmpty else { return }
@@ -190,6 +239,13 @@ final class ChatStore: ObservableObject {
             UserDefaults.standard.set(s, forKey: "modelMemories")
         }
         UserDefaults.standard.set(autoMemory, forKey: "autoMemory")
+        if let d = try? JSONEncoder().encode(modelAliases), let s = String(data: d, encoding: .utf8) {
+            UserDefaults.standard.set(s, forKey: "modelAliases")
+        }
+        UserDefaults.standard.set(reasoningEffort, forKey: "reasoningEffort")
+        if let d = try? JSONEncoder().encode(modelReasoning), let s = String(data: d, encoding: .utf8) {
+            UserDefaults.standard.set(s, forKey: "modelReasoning")
+        }
     }
     func persistAndSync() {
         persist()
@@ -273,7 +329,8 @@ final class ChatStore: ObservableObject {
         messages.append(ChatMessage(role: "user", content: trimmed))
         let client = LLMClient(provider: provider)
         let thinking = deepThinking
-        return client.stream(model: selectedModel, messages: messages, thinking: thinking)
+        let effort = reasoningEffort(for: selectedModel)
+        return client.stream(model: selectedModel, messages: messages, thinking: thinking && effort != "off", effort: effort == "off" ? "high" : effort)
     }
     func send(_ text: String, conversationID: UUID, attachments: [ChatAttachment] = []) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -329,7 +386,8 @@ final class ChatStore: ObservableObject {
         if !sys.isEmpty { requestMessages.insert(ChatMessage(role: "system", content: sys), at: 0) }
         insertMemory(for: model, into: &requestMessages)
         let client = LLMClient(provider: provider)
-        let useThinking = deepThinking
+        let effort = reasoningEffort(for: model)
+        let useThinking = deepThinking && effort != "off"
         let useSearch = webSearch
         let searchProvider = deepSeekSearchProvider
         isStreaming = true
@@ -360,7 +418,7 @@ final class ChatStore: ObservableObject {
             var wasStopped = false
             if !Task.isCancelled {
                 do {
-                    for try await delta in client.stream(model: model, messages: messages, thinking: useThinking) {
+                    for try await delta in client.stream(model: model, messages: messages, thinking: useThinking, effort: effort == "off" ? "high" : effort) {
                         if Task.isCancelled { wasStopped = true; break }
                         if let r = delta.reasoning { self.streamingReasoning += r }
                         if let c = delta.content { self.streamingText += c }
