@@ -4,6 +4,7 @@ struct ConversationListView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.colorScheme) private var colorScheme
     @State private var showMenu = false
+    @State private var showSettingsPage = false
     @State private var menuDestination: MenuDestination?
     @State private var path: [UUID] = []
     @State private var renameTarget: Conversation?
@@ -122,7 +123,8 @@ struct ConversationListView: View {
                         if !path.isEmpty { path = [] }
                     },
                     onMenu: {
-                        openWithHaptic()
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        showSettingsPage = true
                     }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -161,6 +163,9 @@ struct ConversationListView: View {
                 }
         )
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: showMenu)
+        .fullScreenCover(isPresented: $showSettingsPage) {
+            SettingsHomeView()
+        }
         .sheet(item: $menuDestination) { dest in
             switch dest {
             case .providers:
