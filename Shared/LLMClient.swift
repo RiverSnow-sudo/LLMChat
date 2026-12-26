@@ -71,6 +71,31 @@ struct LLMClient {
         if b.contains("moonshot") || n.contains("kimi") { return "moonshot" }
         return "generic"
     }
+    private func chatContent(for m: ChatMessage) -> Any {
+        guard let atts = m.attachments, !atts.isEmpty else { return m.content }
+        var parts: [[String: Any]] = []
+        if !m.content.isEmpty {
+            parts.append(["type": "text", "text": m.content])
+        }
+        for a in atts {
+            if a.mimeType.hasPrefix("image/") {
+                parts.append(["type": "image_url", "image_url": ["url": "data:\(a.mimeType);base64,\(a.base64)"]])
+            }
+        }
+        return parts.isEmpty ? m.content : parts
+    }
+    private func messagesContent(for m: ChatMessage) -> [[String: Any]] {
+        var parts: [[String: Any]] = []
+        if !m.content.isEmpty {
+            parts.append(["type": "text", "text": m.content])
+        }
+        if let atts = m.attachments {
+            for a in atts where a.mimeType.hasPrefix("image/") {
+                parts.append(["type": "image", "source": ["type": "base64", "media_type": a.mimeType, "data": a.base64]])
+            }
+        }
+        return parts
+    }
     private func applyThinkingOptions(to payload: inout [String: Any], thinking: Bool) {
         switch vendor() {
         case "deepseek":
@@ -81,8 +106,14 @@ struct LLMClient {
             payload["thinking"] = ["type": thinking ? "enabled" : "disabled"]
         case "openrouter":
             payload["reasoning"] = ["enabled": thinking]
+        case "moonshot":
+            payload["thinking"] = ["type": thinking ? "enabled" : "disabled"]
+        case "openai":
+            payload["reasoning_effort"] = thinking ? "high" : "minimal"
+        case "gemini":
+            payload["reasoning_effort"] = thinking ? "high" : "low"
         default:
-            if thinking { payload["reasoning_effort"] = "high" }
+            payload["reasoning_effort"] = thinking ? "high" : "low"
         }
     }
     private func openStream(_ req: URLRequest) async throws -> URLSession.AsyncBytes {
@@ -106,17 +137,19 @@ struct LLMClient {
                     var payload: [String: Any] = [
                         "model": model,
                         "stream": true,
-                        "messages": messages.map { ["role": $0.role, "content": $0.content] }
+                        "messages": messages.map { ["role": $0.role, "content": this.chatContent(for: $0)] }
                     ]
                     this.applyThinkingOptions(to: &payload, thinking: thinking)
+                    let thinkingKeys = ["thinking", "enable_thinking", "reasoning", "reasoning_effort"]
+                    let hasThinkingOption = thinkingKeys.contains { payload[$0] != nil }
                     var req = try this.makeRequest(path: "/chat/completions", method: "POST")
                     req.httpBody = try JSONSerialization.data(withJSONObject: payload)
                     var bytes: URLSession.AsyncBytes
                     do {
                         bytes = try await this.openStream(req)
-                    } catch LLMError.httpError(let code, _) where code == 400 && thinking {
+                    } catch LLMError.httpError(let code, _) where code == 400 && hasThinkingOption {
                         var retryPayload = payload
-                        for k in ["thinking", "enable_thinking", "reasoning", "reasoning_effort"] {
+                        for k in thinkingKeys {
                             retryPayload.removeValue(forKey: k)
                         }
                         var retryReq = try this.makeRequest(path: "/chat/completions", method: "POST")
@@ -163,7 +196,7 @@ struct LLMClient {
                     for m in messages {
                         if m.role == "system" { systemParts.append(m.content); continue }
                         let role = m.role == "assistant" ? "assistant" : "user"
-                        wire.append(["role": role, "content": [["type": "text", "text": m.content]]])
+                        wire.append(["role": role, "content": this.messagesContent(for: m)])
                     }
                     var payload: [String: Any] = [
                         "model": model,
