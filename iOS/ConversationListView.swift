@@ -12,6 +12,7 @@ struct ConversationListView: View {
     @State private var searchText = ""
 
     private var items: [Conversation] { store.displayConversations }
+    private var menuWidth: CGFloat { min(UIScreen.main.bounds.width * 0.82, 340) }
     private var filteredItems: [Conversation] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return items }
@@ -104,25 +105,27 @@ struct ConversationListView: View {
             }
         }
         .overlay {
-            if showMenu {
-                ZStack(alignment: .leading) {
+            ZStack(alignment: .leading) {
+                if showMenu {
                     Color.black.opacity(0.45)
                         .ignoresSafeArea()
                         .onTapGesture { closeMenu() }
                         .transition(.opacity)
-                    SideMenuView(
-                        onClose: closeMenu,
-                        onOpen: openDestination,
-                        onNewConversation: newConversationFromMenu
-                    )
-                    .frame(width: min(UIScreen.main.bounds.width * 0.82, 340))
-                    .frame(maxHeight: .infinity)
-                    .background(AppTheme.background(colorScheme).ignoresSafeArea())
-                    .ignoresSafeArea(edges: .vertical)
-                    .transition(.move(edge: .leading))
                 }
-                .zIndex(30)
+                SideMenuView(
+                    onClose: closeMenu,
+                    onOpen: openDestination,
+                    onNewConversation: newConversationFromMenu
+                )
+                .frame(width: menuWidth)
+                .frame(maxHeight: .infinity)
+                .background(AppTheme.background(colorScheme).ignoresSafeArea())
+                .ignoresSafeArea(edges: .vertical)
+                .offset(x: showMenu ? 0 : -(menuWidth + 20))
+                .allowsHitTesting(showMenu)
+                .accessibilityHidden(!showMenu)
             }
+            .zIndex(30)
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 30)
