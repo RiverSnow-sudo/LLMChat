@@ -238,8 +238,8 @@ struct ChatView: View {
         .background(AppTheme.background(colorScheme).ignoresSafeArea())
         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: inputHidden)
         .overlay {
-            if showAttachPanel {
-                ZStack(alignment: .bottom) {
+            ZStack(alignment: .bottom) {
+                if showAttachPanel {
                     Color.black.opacity(0.3)
                         .ignoresSafeArea()
                         .onTapGesture {
@@ -248,45 +248,48 @@ struct ChatView: View {
                             }
                         }
                         .transition(.opacity)
-                    AttachmentPanel(
-                        onPhoto: {
-                            withAnimation { showAttachPanel = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPhotoPicker = true }
-                        },
-                        onCamera: {
-                            withAnimation { showAttachPanel = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showCamera = true }
-                        },
-                        onFile: {
-                            withAnimation { showAttachPanel = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
-                        },
-                        onConnector: {
-                            withAnimation { showAttachPanel = false }
-                            store.lastError = "连接器暂不支持"
-                        },
-                        onMention: {
-                            withAnimation { showAttachPanel = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
-                        },
-                        onSideQuestion: {
-                            withAnimation { showAttachPanel = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { activeSheet = .sideQuestion }
-                        },
-                        onScheduled: {
-                            withAnimation { showAttachPanel = false }
-                            store.lastError = "定时任务暂不支持"
-                        },
-                        onDismiss: {
-                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
-                                showAttachPanel = false
-                            }
-                        }
-                    )
-                    .transition(.move(edge: .bottom).combined(with: .scale(scale: 0.92, anchor: .bottom)).combined(with: .opacity))
                 }
-                .zIndex(10)
+                AttachmentPanel(
+                    onPhoto: {
+                        withAnimation { showAttachPanel = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPhotoPicker = true }
+                    },
+                    onCamera: {
+                        withAnimation { showAttachPanel = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showCamera = true }
+                    },
+                    onFile: {
+                        withAnimation { showAttachPanel = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
+                    },
+                    onConnector: {
+                        withAnimation { showAttachPanel = false }
+                        store.lastError = "连接器暂不支持"
+                    },
+                    onMention: {
+                        withAnimation { showAttachPanel = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFileImporter = true }
+                    },
+                    onSideQuestion: {
+                        withAnimation { showAttachPanel = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { activeSheet = .sideQuestion }
+                    },
+                    onScheduled: {
+                        withAnimation { showAttachPanel = false }
+                        store.lastError = "定时任务暂不支持"
+                    },
+                    onDismiss: {
+                        withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                            showAttachPanel = false
+                        }
+                    }
+                )
+                .offset(y: showAttachPanel ? 0 : 460)
+                .scaleEffect(showAttachPanel ? 1 : 0.94, anchor: .bottom)
+                .opacity(showAttachPanel ? 1 : 0)
+                .allowsHitTesting(showAttachPanel)
             }
+            .zIndex(10)
         }
         .animation(.interpolatingSpring(stiffness: 280, damping: 20), value: showAttachPanel)
         .navigationBarTitleDisplayMode(.inline)
