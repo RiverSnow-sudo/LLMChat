@@ -2,6 +2,9 @@ import SwiftUI
 @main
 struct LLMChatApp: App {
     @StateObject private var store = ChatStore()
+    init() {
+        CrashLogger.shared.install()
+    }
     @AppStorage("themeMode") private var themeMode = "system"
     private var colorScheme: ColorScheme? {
         switch themeMode {

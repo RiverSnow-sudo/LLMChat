@@ -7,8 +7,9 @@ final class RecentPhotosLoader: ObservableObject {
     @Published var images: [UIImage] = []
 
     func load() {
-        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
-            guard status == .authorized || status == .limited else { return }
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard status == .authorized || status == .limited else { return }
+        DispatchQueue.main.async {
             let opts = PHFetchOptions()
             opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
             opts.fetchLimit = 8
