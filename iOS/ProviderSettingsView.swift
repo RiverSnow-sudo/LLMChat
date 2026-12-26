@@ -5,7 +5,6 @@ struct ProviderSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ProviderConfig?
     @State private var showPresetPicker = false
-    @State private var showSignOutConfirm = false
     @AppStorage("themeMode") private var themeMode = "system"
     @AppStorage("developerMode") private var developerMode = false
     @Environment(\.colorScheme) private var colorScheme
@@ -29,17 +28,14 @@ struct ProviderSettingsView: View {
             List {
                 Section {
                     if isDeepSeekSignedIn {
-                        Button {
-                            showSignOutConfirm = true
+                        NavigationLink {
+                            DeepSeekAccountView()
                         } label: {
                             HStack {
                                 Text("DeepSeek Harness 账号")
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 Text("已登录").foregroundStyle(.green)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
                             }
                         }
                     } else if account.isSigningIn {
@@ -193,12 +189,6 @@ struct ProviderSettingsView: View {
             }
             .onChange(of: account.authorizeURL) { _, url in
                 if let url { UIApplication.shared.open(url) }
-            }
-            .confirmationDialog("退出 DeepSeek Harness 账号？", isPresented: $showSignOutConfirm, titleVisibility: .visible) {
-                Button("退出登录", role: .destructive) {
-                    store.signOutDeepSeekAccount()
-                }
-                Button("取消", role: .cancel) {}
             }
             .sheet(isPresented: $showPresetPicker) {
                 NavigationStack {
