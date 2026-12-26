@@ -53,6 +53,7 @@ struct ConversationListView: View {
                     for i in idx { store.deleteConversation(items[i].id) }
                 }
             }
+            .appScreenBackground(colorScheme)
             .navigationTitle("对话")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -90,7 +91,6 @@ struct ConversationListView: View {
                 }
             }
         }
-        .appScreenBackground(colorScheme)
         .sheet(isPresented: $showSettings) {
             ProviderSettingsView()
         }
