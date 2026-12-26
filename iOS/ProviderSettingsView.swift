@@ -7,6 +7,7 @@ struct ProviderSettingsView: View {
     @State private var showPresetPicker = false
     @State private var showSignOutConfirm = false
     @AppStorage("themeMode") private var themeMode = "system"
+    @AppStorage("developerMode") private var developerMode = false
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var account = DeepSeekAccountManager.shared
     private var isDeepSeekSignedIn: Bool {
@@ -155,6 +156,25 @@ struct ProviderSettingsView: View {
                         Text("浅色").tag("light")
                         Text("深色").tag("dark")
                     }
+                }
+                Section {
+                    Toggle("开发者模式", isOn: $developerMode)
+                    if developerMode {
+                        NavigationLink {
+                            CrashLogsView()
+                        } label: {
+                            HStack {
+                                Text("崩溃日志")
+                                Spacer()
+                                Text("\(CrashLogger.shared.logFiles().count) 条")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("开发者")
+                } footer: {
+                    Text("崩溃时自动保存日志，保留 7 天后自动删除。开发者模式只影响是否显示日志入口。")
                 }
             }
             .appScreenBackground(colorScheme)
