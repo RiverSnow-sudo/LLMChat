@@ -9,7 +9,6 @@ struct ChatView: View {
     @Environment(\.colorScheme) private var colorScheme
     let conversationID: UUID
     @Binding var path: [UUID]
-    var onOpenMenu: (() -> Void)? = nil
     @State private var input = ""
     @State private var didAutoPicker = false
     @State private var activeSheet: ActiveSheet?
@@ -139,11 +138,6 @@ struct ChatView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                HStack(spacing: 8) {
-                    ToggleChip(title: "深度思考", systemImage: "brain", isOn: $store.deepThinking)
-                    ToggleChip(title: "联网搜索", systemImage: "globe", isOn: $store.webSearch)
-                    Spacer()
-                }
                 if !pendingAttachments.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
@@ -238,15 +232,6 @@ struct ChatView: View {
         }
         .background(AppTheme.background(colorScheme).ignoresSafeArea())
         .animation(.spring(response: 0.3, dampingFraction: 0.86), value: inputHidden)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 30)
-                .onEnded { value in
-                    if value.translation.width > 70, abs(value.translation.height) < 70 {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        onOpenMenu?()
-                    }
-                }
-        )
         .overlay {
             ZStack(alignment: .bottom) {
                 if showAttachPanel {
@@ -306,22 +291,59 @@ struct ChatView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Button {
-                    activeSheet = .conversationInfo
-                } label: {
-                    VStack(spacing: 1) {
+                HStack(spacing: 8) {
+                    Button {
+                        activeSheet = .conversationInfo
+                    } label: {
                         HStack(spacing: 6) {
                             ConversationAvatarView(base64: conversation?.avatarBase64, size: 22)
-                            Text(conversation?.title ?? "对话")
-                                .font(.headline)
-                                .lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(conversation?.title ?? "对话")
+                                    .font(.headline)
+                                    .lineLimit(1)
+                                Text("内容由 AI 生成")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
-                        Text("内容由 AI 生成")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+
+                    Divider()
+                        .frame(height: 24)
+                        .opacity(0.35)
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        store.deepThinking.toggle()
+                        store.persist()
+                        store.syncSettings()
+                    } label: {
+                        Image(systemName: "brain")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(store.deepThinking ? Color.accentColor : Color.secondary)
+                            .frame(width: 26, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("深度思考")
+
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        store.webSearch.toggle()
+                        store.persist()
+                        store.syncSettings()
+                    } label: {
+                        Image(systemName: "globe")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(store.webSearch ? Color.accentColor : Color.secondary)
+                            .frame(width: 26, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("联网搜索")
                 }
-                .buttonStyle(.plain)
                 .modifier(HeaderGlassModifier())
             }
             ToolbarItem(placement: .topBarTrailing) {
