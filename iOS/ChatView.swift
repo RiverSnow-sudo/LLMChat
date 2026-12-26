@@ -17,7 +17,11 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var showCamera = false
     @State private var showAttachPanel = false
+    @State private var inputHidden = false
+    @State private var lastScrollY: CGFloat = 0
     @State private var photoItem: PhotosPickerItem?
+    @State private var editMessage: ChatMessage?
+    @State private var editText = ""
     @AppStorage("autoReadReplies") private var autoRead = false
 
     private var conversation: Conversation? {
@@ -47,7 +51,10 @@ struct ChatView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(conversation?.messages ?? []) { msg in
-                            MessageRow(message: msg, avatarBase64: conversation?.avatarBase64).id(msg.id)
+                            MessageRow(message: msg, avatarBase64: conversation?.avatarBase64, onEditResend: { m in
+                                editText = m.content
+                                editMessage = m
+                            }).id(msg.id)
                         }
                         if store.isStreaming {
                             MessageRow(message: ChatMessage(
@@ -72,14 +79,36 @@ struct ChatView: View {
                             .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .id("error")
                         }
+                        if !store.isStreaming, let last = conversation?.messages.last, last.role == "assistant" {
+                            Button {
+                                store.regenerate(conversationID: conversationID)
+                            } label: {
+                                Label("重新生成", systemImage: "arrow.clockwise")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.leading, 4)
+                        }
                         Color.clear
                             .frame(height: 1)
                             .id("bottom")
                     }
                     .padding()
                     .padding(.bottom, 150)
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear.preference(key: ChatScrollOffsetKey.self,
+                                                   value: geo.frame(in: .named("chatScroll")).minY)
+                        }
+                    )
+                }
+                .coordinateSpace(name: "chatScroll")
+                .onPreferenceChange(ChatScrollOffsetKey.self) { y in
+                    handleScroll(y)
                 }
                 .onTapGesture {
+                    showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
                 .onAppear {
@@ -88,12 +117,14 @@ struct ChatView: View {
                     }
                 }
                 .onChange(of: conversation?.messages.count ?? 0) { _, _ in
+                    showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     if autoRead, let last = conversation?.messages.last, last.role == "assistant" {
                         SpeechReader.shared.speak(last.content)
                     }
                 }
                 .onChange(of: store.streamingText) { _, _ in
+                    showInput()
                     proxy.scrollTo("bottom", anchor: .bottom)
                 }
                 .onChange(of: store.lastError) { _, err in
@@ -103,6 +134,11 @@ struct ChatView: View {
                 }
             }
             VStack(spacing: 6) {
+                if store.pendingSends.contains(where: { $0.conversationID == conversationID }) {
+                    Text("已插话，等当前回复结束后接着发")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 HStack(spacing: 8) {
                     ToggleChip(title: "深度思考", systemImage: "brain", isOn: $store.deepThinking)
                     ToggleChip(title: "联网搜索", systemImage: "globe", isOn: $store.webSearch)
@@ -155,6 +191,18 @@ struct ChatView: View {
                         .lineLimit(1...4)
                         .textFieldStyle(.plain)
 
+                    if store.isStreaming {
+                        Button {
+                            store.stopStreaming()
+                        } label: {
+                            Image(systemName: "stop.fill")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 32, height: 32)
+                                .background(Color(.systemGray5), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Button {
                         store.send(input, conversationID: conversationID, attachments: pendingAttachments)
                         input = ""
@@ -166,8 +214,8 @@ struct ChatView: View {
                             .frame(width: 36, height: 36)
                             .background(Color.black, in: Circle())
                     }
-                    .disabled((input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty) || store.isStreaming)
-                    .opacity((input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty) || store.isStreaming ? 0.4 : 1)
+                    .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty)
+                    .opacity(input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty ? 0.4 : 1)
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
@@ -176,6 +224,9 @@ struct ChatView: View {
             .padding(.horizontal, 8)
             .padding(.top, 4)
             .padding(.bottom, 2)
+            .offset(y: inputHidden ? 180 : 0)
+            .opacity(inputHidden ? 0 : 1)
+            .allowsHitTesting(!inputHidden)
             .onChange(of: store.deepThinking) { _, _ in
                 store.persist()
                 store.syncSettings()
@@ -186,13 +237,14 @@ struct ChatView: View {
             }
         }
         .background(AppTheme.background(colorScheme).ignoresSafeArea())
+        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: inputHidden)
         .overlay {
             if showAttachPanel {
                 ZStack(alignment: .bottom) {
                     Color.black.opacity(0.3)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
+                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
                                 showAttachPanel = false
                             }
                         }
@@ -227,7 +279,7 @@ struct ChatView: View {
                             store.lastError = "定时任务暂不支持"
                         },
                         onDismiss: {
-                            withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
+                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
                                 showAttachPanel = false
                             }
                         }
@@ -327,6 +379,19 @@ struct ChatView: View {
         .onDisappear {
             SpeechReader.shared.stop()
         }
+        .alert("编辑并重新发送", isPresented: Binding(
+            get: { editMessage != nil },
+            set: { if !$0 { editMessage = nil } }
+        )) {
+            TextField("消息内容", text: $editText)
+            Button("取消", role: .cancel) { editMessage = nil }
+            Button("发送") {
+                if let m = editMessage, !editText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    store.editAndResend(conversationID: conversationID, messageID: m.id, newText: editText)
+                }
+                editMessage = nil
+            }
+        }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
             case .model:
@@ -357,6 +422,23 @@ struct ChatView: View {
                     activeSheet = nil
                 }
             }
+        }
+    }
+
+    private func handleScroll(_ y: CGFloat) {
+        let delta = y - lastScrollY
+        lastScrollY = y
+        guard abs(delta) > 1.5 else { return }
+        if delta > 2, !inputHidden {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = true }
+        } else if delta < -2, inputHidden {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = false }
+        }
+    }
+
+    private func showInput() {
+        if inputHidden {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = false }
         }
     }
 
@@ -445,6 +527,13 @@ struct ChatView: View {
     }
 }
 
+private struct ChatScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
 struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -514,6 +603,7 @@ struct ToggleChip: View {
 struct MessageRow: View {
     let message: ChatMessage
     var avatarBase64: String? = nil
+    var onEditResend: ((ChatMessage) -> Void)? = nil
     @State private var showReasoning = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -562,9 +652,11 @@ struct MessageRow: View {
                 .background(Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             MarkdownContentView(text: message.content, fillWidth: message.role != "user")
+                .foregroundStyle(message.role == "user" ? Color.white : Color.primary)
+                .tint(message.role == "user" ? Color.white : Color.accentColor)
                 .padding(8)
                 .background(message.role == "user"
-                            ? Color.accentColor.opacity(0.18)
+                            ? Color(red: 0x4D / 255.0, green: 0x6B / 255.0, blue: 0xFB / 255.0)
                             : Color.gray.opacity(0.15))
                 .cornerRadius(28)
             if let m = message.modelName {
@@ -572,5 +664,19 @@ struct MessageRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = message.content
+            } label: {
+                Label("复制", systemImage: "doc.on.doc")
+            }
+            if message.role == "user", let onEditResend {
+                Button {
+                    onEditResend(message)
+                } label: {
+                    Label("编辑重发", systemImage: "pencil")
+                }
+            }
+        }
     }
 }
