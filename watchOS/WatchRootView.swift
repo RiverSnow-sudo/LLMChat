@@ -48,6 +48,27 @@ struct WatchRootView: View {
                 .buttonStyle(.plain)
                 .disabled(input.isEmpty || store.isStreaming)
             }
+            HStack(spacing: 4) {
+                Button {
+                    store.deepThinking.toggle()
+                    store.persist()
+                    store.syncSettings()
+                } label: {
+                    Text("深度思考").font(.system(size: 10))
+                }
+                .buttonStyle(.bordered)
+                .tint(store.deepThinking ? .accentColor : .gray)
+
+                Button {
+                    store.webSearch.toggle()
+                    store.persist()
+                    store.syncSettings()
+                } label: {
+                    Text("联网搜索").font(.system(size: 10))
+                }
+                .buttonStyle(.bordered)
+                .tint(store.webSearch ? .accentColor : .gray)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -67,6 +88,7 @@ struct WatchRootView: View {
                                 store.selectedProviderID = p.id
                                 store.selectedModel = m
                                 store.persist()
+                                store.syncSettings()
                                 showModelPicker = false
                             }
                         }

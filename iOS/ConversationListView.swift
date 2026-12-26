@@ -67,7 +67,7 @@ struct ConversationListView: View {
                 }
             }
             .navigationDestination(for: UUID.self) { id in
-                ChatView(conversationID: id)
+                ChatView(conversationID: id, path: $path)
             }
             .sheet(item: $quickViewTarget) { conv in
                 ConversationQuickView(conversation: conv)
