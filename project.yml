@@ -74,6 +74,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: 用于拍照作为附件发送给模型
         NSPhotoLibraryUsageDescription: 用于读取最近照片作为附件
+        NSPhotoLibraryAddUsageDescription: 用于保存图片到相册
   LLMChatWatch:
     type: application
     platform: watchOS
