@@ -12,6 +12,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
 targets:
   LLMChat:
     type: application
@@ -19,10 +20,34 @@ targets:
     sources:
       - path: Shared
       - path: iOS
+      - path: Assets/AppIcon-iOS.xcassets
+    preBuildScripts:
+      - name: 准备 App 图标
+        script: |
+          python3 - <<'PY'
+          import base64, os
+          root = os.environ.get("SRCROOT", ".")
+          png = os.path.join(root, "AppIcon/icon.png")
+          b64 = os.path.join(root, "AppIcon/icon.png.b64")
+          if os.path.exists(png):
+              data = open(png, "rb").read()
+          elif os.path.exists(b64):
+              data = base64.b64decode(open(b64).read())
+          else:
+              print("App icon not found; skipping")
+              raise SystemExit(0)
+          for rel in ["Assets/AppIcon-iOS.xcassets/AppIcon.appiconset/icon.png",
+                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png"]:
+              p = os.path.join(root, rel)
+              os.makedirs(os.path.dirname(p), exist_ok=True)
+              open(p, "wb").write(data)
+          print("App icon ready")
+          PY
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.riversnow.LLMChat
         TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: iOS/Info.plist
       properties:
@@ -37,9 +62,33 @@ targets:
     sources:
       - path: Shared
       - path: watchOS
+      - path: Assets/AppIcon-watchOS.xcassets
+    preBuildScripts:
+      - name: 准备 App 图标
+        script: |
+          python3 - <<'PY'
+          import base64, os
+          root = os.environ.get("SRCROOT", ".")
+          png = os.path.join(root, "AppIcon/icon.png")
+          b64 = os.path.join(root, "AppIcon/icon.png.b64")
+          if os.path.exists(png):
+              data = open(png, "rb").read()
+          elif os.path.exists(b64):
+              data = base64.b64decode(open(b64).read())
+          else:
+              print("App icon not found; skipping")
+              raise SystemExit(0)
+          for rel in ["Assets/AppIcon-iOS.xcassets/AppIcon.appiconset/icon.png",
+                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png"]:
+              p = os.path.join(root, rel)
+              os.makedirs(os.path.dirname(p), exist_ok=True)
+              open(p, "wb").write(data)
+          print("App icon ready")
+          PY
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.riversnow.LLMChat.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: watchOS/Info.plist
       properties:

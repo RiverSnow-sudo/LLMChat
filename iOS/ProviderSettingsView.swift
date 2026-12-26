@@ -1,11 +1,62 @@
 import SwiftUI
+import UIKit
 struct ProviderSettingsView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) private var dismiss
     @State private var editTarget: EditTarget?
+    @StateObject private var account = DeepSeekAccountManager.shared
+    private var isDeepSeekSignedIn: Bool {
+        store.providers.contains { $0.authStyle == .deepseekAccount && !$0.apiKey.isEmpty }
+    }
     var body: some View {
         NavigationStack {
             List {
+                Section("DeepSeek Harness 账号") {
+                    if isDeepSeekSignedIn {
+                        HStack {
+                            Text("DeepSeek Harness")
+                            Spacer()
+                            Text("已登录").foregroundStyle(.green)
+                        }
+                        Button("退出登录", role: .destructive) {
+                            store.signOutDeepSeekAccount()
+                        }
+                    } else if account.isSigningIn {
+                        HStack {
+                            Text("正在登录…")
+                            Spacer()
+                            if !account.status.isEmpty {
+                                Text(account.status).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("取消", role: .cancel) {
+                            account.cancelSignIn()
+                        }
+                    } else {
+                        Button("登录 DeepSeek Harness 账号") {
+                            account.startSignIn()
+                        }
+                    }
+                }
+                Section("对话设置") {
+                    NavigationLink {
+                        SystemPromptView()
+                    } label: {
+                        HStack {
+                            Text("System Prompt")
+                            Spacer()
+                            Text(store.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未设置" : "已设置")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section("联网搜索") {
+                    Picker("搜索服务", selection: $store.searchConfig.provider) {
+                        Text("Tavily").tag(SearchProviderType.tavily)
+                        Text("Serper").tag(SearchProviderType.serper)
+                    }
+                    SecureField("API Key", text: $store.searchConfig.apiKey)
+                }
                 Section("模型") {
                     NavigationLink {
                         ModelPickerView()
@@ -53,6 +104,13 @@ struct ProviderSettingsView: View {
             .onChange(of: store.providers) { _, _ in
                 store.persistAndSync()
             }
+            .onChange(of: store.searchConfig) { _, _ in
+                store.persist()
+                store.syncSettings()
+            }
+            .onChange(of: account.authorizeURL) { _, url in
+                if let url { UIApplication.shared.open(url) }
+            }
             .sheet(item: $editTarget) { target in
                 NavigationStack {
                     ProviderEditSheet(providerID: target.id)
@@ -97,6 +155,7 @@ struct ProviderEditView: View {
                 Picker("鉴权方式", selection: $provider.authStyle) {
                     Text("Authorization: Bearer").tag(AuthStyle.bearer)
                     Text("x-api-key").tag(AuthStyle.xApiKey)
+                    Text("DeepSeek Harness 账号").tag(AuthStyle.deepseekAccount)
                 }
             }
             Section("模型") {
