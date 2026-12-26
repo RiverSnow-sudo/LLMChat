@@ -14,7 +14,6 @@ struct SideMenuView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("themeMode") private var themeMode = "system"
-    @AppStorage("developerMode") private var developerMode = false
     @AppStorage("showReasoning") private var showReasoning = false
 
     let onClose: () -> Void
@@ -50,9 +49,6 @@ struct SideMenuView: View {
                     menuRow(icon: "brain", title: "模型记忆", subtitle: memoryCount == 0 ? "未设置" : "\(memoryCount) 个模型有记忆") {
                         onOpen(.memory)
                     }
-                    menuRow(icon: "text.quote", title: "System Prompt", subtitle: store.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未设置" : "已设置") {
-                        onOpen(.systemPrompt)
-                    }
 
                     Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
 
@@ -76,21 +72,6 @@ struct SideMenuView: View {
                     .padding(.vertical, 12)
 
                     toggleRow(icon: "brain", title: "展示思考过程", isOn: $showReasoning)
-
-                    Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
-
-                    menuRow(icon: "externaldrive", title: "备份与恢复", subtitle: "导出或导入全部对话") {
-                        onOpen(.backup)
-                    }
-
-                    Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
-
-                    toggleRow(icon: "hammer.fill", title: "开发者模式", isOn: $developerMode)
-                    if developerMode {
-                        menuRow(icon: "doc.text.magnifyingglass", title: "崩溃日志", subtitle: "\(CrashLogger.shared.logFiles().count) 条") {
-                            onOpen(.crashLogs)
-                        }
-                    }
                 }
                 .padding(.bottom, 20)
             }
