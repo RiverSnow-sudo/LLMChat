@@ -2,19 +2,33 @@ import SwiftUI
 struct ProviderSettingsView: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) private var dismiss
+    @State private var editTarget: EditTarget?
     var body: some View {
         NavigationStack {
             List {
+                Section("模型") {
+                    NavigationLink {
+                        ModelPickerView()
+                    } label: {
+                        HStack {
+                            Text("当前模型")
+                            Spacer()
+                            Text(store.selectedModel.isEmpty ? "未选择" : store.selectedModel)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
                 Section("添加服务商") {
                     ForEach(ProviderPresets.all) { preset in
                         Button(preset.name) {
-                            store.providers.append(
-                                ProviderConfig(name: preset.name,
-                                               baseURL: preset.baseURL,
-                                               authStyle: preset.authStyle,
-                                               models: preset.models)
-                            )
+                            let p = ProviderConfig(name: preset.name,
+                                                   baseURL: preset.baseURL,
+                                                   authStyle: preset.authStyle,
+                                                   models: preset.models)
+                            store.providers.append(p)
                             store.persistAndSync()
+                            editTarget = EditTarget(id: p.id)
                         }
                     }
                 }
@@ -39,11 +53,38 @@ struct ProviderSettingsView: View {
             .onChange(of: store.providers) { _, _ in
                 store.persistAndSync()
             }
+            .sheet(item: $editTarget) { target in
+                NavigationStack {
+                    ProviderEditSheet(providerID: target.id)
+                }
+            }
+        }
+    }
+}
+struct EditTarget: Identifiable {
+    let id: UUID
+}
+struct ProviderEditSheet: View {
+    @EnvironmentObject var store: ChatStore
+    let providerID: UUID
+    var body: some View {
+        if let current = store.providers.first(where: { $0.id == providerID }) {
+            ProviderEditView(provider: Binding(
+                get: { store.providers.first(where: { $0.id == providerID }) ?? current },
+                set: { newValue in
+                    if let i = store.providers.firstIndex(where: { $0.id == providerID }) {
+                        store.providers[i] = newValue
+                    }
+                }
+            ))
+        } else {
+            Text("服务商已删除")
         }
     }
 }
 struct ProviderEditView: View {
     @Binding var provider: ProviderConfig
+    @Environment(\.dismiss) private var dismiss
     @State private var status = ""
     var body: some View {
         Form {
@@ -78,6 +119,11 @@ struct ProviderEditView: View {
             }
         }
         .navigationTitle(provider.name)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("完成") { dismiss() }
+            }
+        }
     }
     private func refreshModels() async {
         status = "拉取中…"

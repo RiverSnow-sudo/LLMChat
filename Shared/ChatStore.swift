@@ -26,6 +26,12 @@ final class ChatStore: ObservableObject {
             self?.persist()
         }
     }
+    var displayConversations: [Conversation] {
+        conversations.sorted { a, b in
+            if a.isPinned != b.isPinned { return a.isPinned }
+            return a.updatedAt > b.updatedAt
+        }
+    }
     private func loadConversations() {
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
@@ -71,7 +77,10 @@ final class ChatStore: ObservableObject {
                 merged.append(r)
             }
         }
-        conversations = merged.sorted { $0.updatedAt > $1.updatedAt }
+        conversations = merged.sorted { a, b in
+            if a.isPinned != b.isPinned { return a.isPinned }
+            return a.updatedAt > b.updatedAt
+        }
         persist()
     }
     @discardableResult
@@ -83,6 +92,19 @@ final class ChatStore: ObservableObject {
     }
     func deleteConversation(_ id: UUID) {
         conversations.removeAll { $0.id == id }
+        persistAndSync()
+    }
+    func renameConversation(_ id: UUID, title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let i = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[i].title = t
+        conversations[i].updatedAt = Date()
+        persistAndSync()
+    }
+    func togglePinned(_ id: UUID) {
+        guard let i = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[i].isPinned.toggle()
+        conversations[i].updatedAt = Date()
         persistAndSync()
     }
     func append(_ message: ChatMessage, to conversationID: UUID) {

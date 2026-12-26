@@ -3,6 +3,8 @@ struct ChatView: View {
     @EnvironmentObject var store: ChatStore
     let conversationID: UUID
     @State private var input = ""
+    @State private var showModelPicker = false
+    @State private var didAutoPicker = false
     private var conversation: Conversation? {
         store.conversations.first { $0.id == conversationID }
     }
@@ -34,24 +36,6 @@ struct ChatView: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Menu {
-                    ForEach(store.providers) { p in
-                        Section(p.name) {
-                            ForEach(p.models, id: \.self) { m in
-                                Button(m) {
-                                    store.selectedProviderID = p.id
-                                    store.selectedModel = m
-                                    store.persist()
-                                }
-                            }
-                        }
-                    }
-                } label: {
-                    Text(store.selectedModel.isEmpty ? "选模型" : store.selectedModel)
-                        .font(.caption).lineLimit(1)
-                }
-                .modifier(GlassPillModifier())
-
                 TextField("说点什么…", text: $input, axis: .vertical)
                     .lineLimit(1...4)
                     .textFieldStyle(.plain)
@@ -68,6 +52,22 @@ struct ChatView: View {
         }
         .navigationTitle(conversation?.title ?? "对话")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if !didAutoPicker, conversation?.messages.isEmpty == true {
+                didAutoPicker = true
+                showModelPicker = true
+            }
+        }
+        .sheet(isPresented: $showModelPicker) {
+            NavigationStack {
+                ModelPickerView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("取消") { showModelPicker = false }
+                        }
+                    }
+            }
+        }
     }
 }
 struct GlassPillModifier: ViewModifier {
@@ -100,14 +100,14 @@ struct MessageRow: View {
         VStack(alignment: .leading, spacing: 6) {
             if let r = message.reasoning, !r.isEmpty {
                 Text(r).font(.caption).foregroundStyle(.secondary)
-                    .padding(8).background(Color.gray.opacity(0.1)).cornerRadius(8)
+                    .padding(8).background(Color.gray.opacity(0.1)).cornerRadius(12)
             }
             Text(message.content)
                 .padding(10)
                 .background(message.role == "user"
                             ? Color.accentColor.opacity(0.18)
                             : Color.gray.opacity(0.15))
-                .cornerRadius(12)
+                .cornerRadius(20)
             if let m = message.modelName {
                 Text(m).font(.caption2).foregroundStyle(.tertiary)
             }
