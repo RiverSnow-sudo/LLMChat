@@ -135,8 +135,8 @@ struct ChatView: View {
                         }
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 20, weight: .semibold))
-                            .frame(width: 38, height: 38)
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: 34, height: 34)
                             .background(Color(.systemGray5), in: Circle())
                             .foregroundStyle(.primary)
                     }
@@ -159,21 +159,21 @@ struct ChatView: View {
                         pendingAttachments = []
                     } label: {
                         Image(systemName: "arrow.up")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 42, height: 42)
+                            .frame(width: 36, height: 36)
                             .background(Color.black, in: Circle())
                     }
                     .disabled((input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty) || store.isStreaming)
                     .opacity((input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty) || store.isStreaming ? 0.4 : 1)
                 }
                 .padding(.horizontal, 6)
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 .modifier(GlassPillModifier())
             }
             .padding(.horizontal, 8)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
+            .padding(.top, 4)
+            .padding(.bottom, 2)
             .onChange(of: store.deepThinking) { _, _ in
                 store.persist()
                 store.syncSettings()
@@ -559,8 +559,8 @@ struct MessageRow: View {
                 .padding(10)
                 .background(Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            MarkdownContentView(text: message.content)
-                .padding(10)
+            MarkdownContentView(text: message.content, fillWidth: message.role != "user")
+                .padding(8)
                 .background(message.role == "user"
                             ? Color.accentColor.opacity(0.18)
                             : Color.gray.opacity(0.15))
