@@ -9,13 +9,22 @@ struct ConversationListView: View {
     @State private var renameTarget: Conversation?
     @State private var renameText = ""
     @State private var quickViewTarget: Conversation?
+    @State private var searchText = ""
 
     private var items: [Conversation] { store.displayConversations }
+    private var filteredItems: [Conversation] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return items }
+        return items.filter { c in
+            c.title.localizedCaseInsensitiveContains(q) ||
+            c.messages.contains { $0.content.localizedCaseInsensitiveContains(q) }
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                ForEach(items) { conv in
+                ForEach(filteredItems) { conv in
                     NavigationLink(value: conv.id) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
@@ -52,7 +61,7 @@ struct ConversationListView: View {
                     }
                 }
                 .onDelete { idx in
-                    for i in idx { store.deleteConversation(items[i].id) }
+                    for i in idx { store.deleteConversation(filteredItems[i].id) }
                 }
             }
             .appScreenBackground(colorScheme)
@@ -75,6 +84,7 @@ struct ConversationListView: View {
                     }
                 }
             }
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索对话")
             .navigationDestination(for: UUID.self) { id in
                 ChatView(conversationID: id, path: $path)
             }
@@ -148,6 +158,15 @@ struct ConversationListView: View {
             case .systemPrompt:
                 NavigationStack {
                     SystemPromptView()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("关闭") { menuDestination = nil }
+                            }
+                        }
+                }
+            case .backup:
+                NavigationStack {
+                    BackupView()
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 Button("关闭") { menuDestination = nil }
