@@ -21,6 +21,7 @@ targets:
       - path: Shared
       - path: iOS
       - path: Assets/AppIcon-iOS.xcassets
+      - path: Assets/AppAvatar.xcassets
     preBuildScripts:
       - name: 准备 App 图标
         script: |
@@ -51,7 +52,8 @@ targets:
                   return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
               data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
           for rel in ["Assets/AppIcon-iOS.xcassets/AppIcon.appiconset/icon.png",
-                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png"]:
+                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png",
+                      "Assets/AppAvatar.xcassets/AppAvatar.imageset/AppAvatar.png"]:
               p = os.path.join(root, rel)
               os.makedirs(os.path.dirname(p), exist_ok=True)
               open(p, "wb").write(data)
@@ -70,6 +72,8 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: 用于拍照作为附件发送给模型
+        NSPhotoLibraryUsageDescription: 用于读取最近照片作为附件
   LLMChatWatch:
     type: application
     platform: watchOS
@@ -77,6 +81,7 @@ targets:
       - path: Shared
       - path: watchOS
       - path: Assets/AppIcon-watchOS.xcassets
+      - path: Assets/AppAvatar.xcassets
     preBuildScripts:
       - name: 准备 App 图标
         script: |
@@ -107,7 +112,8 @@ targets:
                   return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
               data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
           for rel in ["Assets/AppIcon-iOS.xcassets/AppIcon.appiconset/icon.png",
-                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png"]:
+                      "Assets/AppIcon-watchOS.xcassets/AppIcon.appiconset/icon.png",
+                      "Assets/AppAvatar.xcassets/AppAvatar.imageset/AppAvatar.png"]:
               p = os.path.join(root, rel)
               os.makedirs(os.path.dirname(p), exist_ok=True)
               open(p, "wb").write(data)
