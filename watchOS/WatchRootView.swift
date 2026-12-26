@@ -1,9 +1,13 @@
 import SwiftUI
+import PhotosUI
 struct WatchRootView: View {
     @EnvironmentObject var store: ChatStore
     @State private var input = ""
     @State private var conversationID: UUID?
     @State private var showModelPicker = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var pendingAttachments: [ChatAttachment] = []
+    @FocusState private var inputFocused: Bool
     private var conv: Conversation? {
         store.conversations.first { $0.id == conversationID }
     }
@@ -17,13 +21,13 @@ struct WatchRootView: View {
                                 Text(m.role == "user" ? "我" : "AI")
                                     .font(.system(size: 10))
                                     .foregroundStyle(.secondary)
-                                Text(m.content).font(.system(size: 14))
+                                MarkdownContentView(text: m.content).font(.system(size: 14))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(m.id)
                         }
                         if store.isStreaming {
-                            Text(store.streamingText.isEmpty ? "…" : store.streamingText)
+                            MarkdownContentView(text: store.streamingText.isEmpty ? "…" : store.streamingText)
                                 .font(.system(size: 14))
                                 .id("streaming")
                         }
@@ -36,17 +40,43 @@ struct WatchRootView: View {
             if let err = store.lastError {
                 Text(err).font(.system(size: 10)).foregroundStyle(.red)
             }
+            if !pendingAttachments.isEmpty {
+                HStack(spacing: 4) {
+                    Image(systemName: "photo").font(.system(size: 10))
+                    Text("已选 \(pendingAttachments.count) 张照片").font(.system(size: 10))
+                    Button {
+                        pendingAttachments = []
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 10))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             HStack(spacing: 4) {
-                TextField("输入", text: $input).font(.system(size: 14))
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Image(systemName: "photo.on.rectangle").font(.system(size: 14))
+                }
+                .buttonStyle(.plain)
+                TextField("输入", text: $input)
+                    .font(.system(size: 14))
+                    .focused($inputFocused)
+                Button {
+                    inputFocused = true
+                } label: {
+                    Image(systemName: "mic.fill").font(.system(size: 14))
+                }
+                .buttonStyle(.plain)
+                .modifier(PrimaryActionShortcut())
                 Button {
                     guard let id = conversationID else { return }
-                    store.send(input, conversationID: id)
+                    store.send(input, conversationID: id, attachments: pendingAttachments)
                     input = ""
+                    pendingAttachments = []
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
                 }
                 .buttonStyle(.plain)
-                .disabled(input.isEmpty || store.isStreaming)
+                .disabled((input.isEmpty && pendingAttachments.isEmpty) || store.isStreaming)
             }
             HStack(spacing: 4) {
                 Button {
@@ -96,6 +126,15 @@ struct WatchRootView: View {
                 }
             }
         }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task { @MainActor in
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let processed = AttachmentProcessor.jpegBase64(from: data) else { return }
+                pendingAttachments.append(ChatAttachment(name: "photo.jpg", mimeType: processed.mime, base64: processed.base64))
+                photoItem = nil
+            }
+        }
         .onAppear {
             if conversationID == nil {
                 if let first = store.conversations.first {
@@ -104,6 +143,16 @@ struct WatchRootView: View {
                     conversationID = store.newConversation().id
                 }
             }
+        }
+    }
+}
+
+struct PrimaryActionShortcut: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(watchOS 11.0, *) {
+            content.handGestureShortcut(.primaryAction)
+        } else {
+            content
         }
     }
 }
