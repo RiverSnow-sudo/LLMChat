@@ -72,7 +72,17 @@ struct ConversationListView: View {
                     Button {
                         openWithHaptic()
                     } label: {
-                        Image(systemName: "gearshape")
+                        ZStack {
+                            Circle()
+                                .fill(colorScheme == .dark ? Color(white: 0.22) : Color(.systemGray5))
+                                .frame(width: 34, height: 34)
+                                .overlay(Circle().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Capsule().fill(Color.primary).frame(width: 15, height: 2.4)
+                                Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
+                            }
+                            .frame(width: 17, alignment: .leading)
+                        }
                     }
                     .accessibilityLabel("设置")
                 }
@@ -102,6 +112,20 @@ struct ConversationListView: View {
                     if let t = renameTarget { store.renameConversation(t.id, title: renameText) }
                     renameTarget = nil
                 }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if path.isEmpty && !showMenu {
+                BottomTabBar(
+                    onChats: {
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
+                        if !path.isEmpty { path = [] }
+                    },
+                    onMenu: {
+                        openWithHaptic()
+                    }
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .overlay {
