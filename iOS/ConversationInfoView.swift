@@ -81,9 +81,6 @@ struct ConversationInfoSheet: View {
                                 .lineLimit(1)
                         }
                     }
-                    Toggle(isOn: $store.deepThinking) {
-                        Label("深度思考", systemImage: "brain")
-                    }
                     Toggle(isOn: $store.webSearch) {
                         Label("联网搜索", systemImage: "globe")
                     }
@@ -124,10 +121,6 @@ struct ConversationInfoSheet: View {
                 Task { @MainActor in
                     await loadAvatar(item)
                 }
-            }
-            .onChange(of: store.deepThinking) { _, _ in
-                store.persist()
-                store.syncSettings()
             }
             .onChange(of: store.webSearch) { _, _ in
                 store.persist()

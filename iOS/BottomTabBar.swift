@@ -6,20 +6,20 @@ struct BottomTabBar: View {
     let onChats: () -> Void
     let onMenu: () -> Void
 
+    @State private var dragOffset: CGFloat = 0
+    @State private var isDragging = false
+
     enum Tab {
         case chats
         case menu
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            tabButton(icon: "bubble.left", isSelected: selected == .chats, action: onChats)
-            tabButton(icon: "square.grid.2x2", isSelected: selected == .menu, action: onMenu)
-        }
-        .padding(5)
-        .background {
-            GeometryReader { geo in
-                let itemWidth = (geo.size.width - 10) / 2
+        GeometryReader { geo in
+            let itemWidth = (geo.size.width - 10) / 2
+            let baseX = selected == .menu ? itemWidth : 0
+            let x = min(max(baseX + dragOffset, 0), itemWidth)
+            ZStack(alignment: .leading) {
                 Capsule()
                     .fill(
                         LinearGradient(
@@ -32,10 +32,34 @@ struct BottomTabBar: View {
                     )
                     .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
                     .frame(width: itemWidth, height: geo.size.height - 10)
-                    .offset(x: 5 + (selected == .menu ? itemWidth : 0), y: 5)
-                    .animation(.spring(response: 0.36, dampingFraction: 0.78), value: selected)
+                    .offset(x: x + 5, y: 5)
+                    .animation(isDragging ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: selected)
+                    .animation(isDragging ? nil : .spring(response: 0.36, dampingFraction: 0.78), value: dragOffset)
+                HStack(spacing: 0) {
+                    tabButton(icon: "bubble.left", isSelected: selected == .chats, action: onChats)
+                    tabButton(icon: "square.grid.2x2", isSelected: selected == .menu, action: onMenu)
+                }
+                .padding(5)
             }
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if !isDragging { isDragging = true }
+                        dragOffset = value.translation.width
+                    }
+                    .onEnded { value in
+                        let finalX = baseX + value.translation.width
+                        let target: Tab = finalX > itemWidth / 2 ? .menu : .chats
+                        isDragging = false
+                        dragOffset = 0
+                        if target != selected {
+                            if target == .menu { onMenu() } else { onChats() }
+                        }
+                    }
+            )
         }
+        .frame(height: 56)
         .modifier(BottomBarGlass())
         .padding(.horizontal, 36)
         .padding(.bottom, 6)
