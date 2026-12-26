@@ -21,6 +21,7 @@ struct ConversationSystemPromptView: View {
                 Text("留空则使用设置里的全局 System Prompt。")
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle("System Prompt")
         .navigationBarTitleDisplayMode(.inline)

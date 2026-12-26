@@ -60,6 +60,7 @@ struct ModelMemoryView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle("模型记忆")
         .navigationBarTitleDisplayMode(.inline)
@@ -100,6 +101,7 @@ struct ModelMemoryEditView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle(model)
         .navigationBarTitleDisplayMode(.inline)

@@ -17,6 +17,7 @@ struct SystemPromptView: View {
                 Text("留空则不发送 system 消息。")
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle("System Prompt")
         .navigationBarTitleDisplayMode(.inline)

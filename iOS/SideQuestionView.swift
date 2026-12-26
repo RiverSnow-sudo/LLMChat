@@ -58,6 +58,7 @@ struct SideQuestionView: View {
                 }
                 .padding()
             }
+            .scrollDismissesKeyboard(.immediately)
 
             Divider()
             HStack(spacing: 8) {
