@@ -107,6 +107,7 @@ struct ConversationInfoSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .captureColorSchemeBackground()
             .navigationTitle("对话信息")
             .navigationBarTitleDisplayMode(.inline)

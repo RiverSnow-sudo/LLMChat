@@ -66,6 +66,7 @@ struct ConversationListView: View {
                     for i in idx { store.deleteConversation(filteredItems[i].id) }
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .appScreenBackground(colorScheme)
             .navigationTitle("对话")
             .toolbar {
