@@ -88,6 +88,11 @@ struct SideMenuView: View {
                 .padding(.bottom, 20)
             }
 
+            Text("版本 \(Bundle.main.object(forInfoDictionaryKey: "LLMChatBetaVersion") as? String ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 10)
             HStack {
                 Button {
                     onNewConversation()
