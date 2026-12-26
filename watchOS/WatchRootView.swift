@@ -3,6 +3,7 @@ struct WatchRootView: View {
     @EnvironmentObject var store: ChatStore
     @State private var input = ""
     @State private var conversationID: UUID?
+    @State private var showModelPicker = false
     private var conv: Conversation? {
         store.conversations.first { $0.id == conversationID }
     }
@@ -50,20 +51,26 @@ struct WatchRootView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    ForEach(store.providers) { p in
-                        Section(p.name) {
-                            ForEach(p.models, id: \.self) { m in
-                                Button(m) {
-                                    store.selectedProviderID = p.id
-                                    store.selectedModel = m
-                                    store.persist()
-                                }
+                Button {
+                    showModelPicker = true
+                } label: {
+                    Image(systemName: "cpu")
+                }
+            }
+        }
+        .sheet(isPresented: $showModelPicker) {
+            List {
+                ForEach(store.providers) { p in
+                    Section(header: Text(p.name)) {
+                        ForEach(p.models, id: \.self) { m in
+                            Button(m) {
+                                store.selectedProviderID = p.id
+                                store.selectedModel = m
+                                store.persist()
+                                showModelPicker = false
                             }
                         }
                     }
-                } label: {
-                    Image(systemName: "cpu")
                 }
             }
         }
