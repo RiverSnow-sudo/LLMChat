@@ -608,9 +608,6 @@ struct MessageRow: View {
     @State private var showReasoning = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if message.role == "assistant" {
-                ConversationAvatarView(base64: avatarBase64, size: 26)
-            }
             if let atts = message.attachments, !atts.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(atts) { a in
