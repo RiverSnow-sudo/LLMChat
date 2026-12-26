@@ -9,6 +9,7 @@ struct ChatView: View {
     @Environment(\.colorScheme) private var colorScheme
     let conversationID: UUID
     @Binding var path: [UUID]
+    var onOpenMenu: (() -> Void)? = nil
     @State private var input = ""
     @State private var didAutoPicker = false
     @State private var activeSheet: ActiveSheet?
@@ -17,6 +18,7 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var showCamera = false
     @State private var showAttachPanel = false
+    @State private var inputHidden = false
     @State private var photoItem: PhotosPickerItem?
     @State private var editMessage: ChatMessage?
     @State private var editText = ""
@@ -103,10 +105,12 @@ struct ChatView: View {
                         .onChanged { value in
                             if abs(value.translation.height) > 10 {
                                 inputFocused = false
+                                hideInput()
                             }
                         }
                 )
                 .onTapGesture {
+                    showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
                 .onAppear {
@@ -220,6 +224,9 @@ struct ChatView: View {
             .padding(.horizontal, 8)
             .padding(.top, 4)
             .padding(.bottom, 2)
+            .offset(y: inputHidden ? 200 : 0)
+            .opacity(inputHidden ? 0 : 1)
+            .allowsHitTesting(!inputHidden)
             .onChange(of: store.deepThinking) { _, _ in
                 store.persist()
                 store.syncSettings()
@@ -230,6 +237,16 @@ struct ChatView: View {
             }
         }
         .background(AppTheme.background(colorScheme).ignoresSafeArea())
+        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: inputHidden)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    if value.translation.width > 70, abs(value.translation.height) < 70 {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        onOpenMenu?()
+                    }
+                }
+        )
         .overlay {
             ZStack(alignment: .bottom) {
                 if showAttachPanel {
@@ -418,6 +435,18 @@ struct ChatView: View {
                     activeSheet = nil
                 }
             }
+        }
+    }
+
+    private func hideInput() {
+        if !inputHidden {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { inputHidden = true }
+        }
+    }
+
+    private func showInput() {
+        if inputHidden {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { inputHidden = false }
         }
     }
 
