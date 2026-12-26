@@ -50,19 +50,48 @@ struct ChatView: View {
                     Text(store.selectedModel.isEmpty ? "选模型" : store.selectedModel)
                         .font(.caption).lineLimit(1)
                 }
+                .modifier(GlassPillModifier())
+
                 TextField("说点什么…", text: $input, axis: .vertical)
                     .lineLimit(1...4)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .modifier(GlassPillModifier())
+
                 Button("发送") {
                     store.send(input, conversationID: conversationID)
                     input = ""
                 }
                 .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || store.isStreaming)
+                .modifier(GlassButtonModifier())
             }
             .padding(8)
         }
         .navigationTitle(conversation?.title ?? "对话")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+struct GlassPillModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(.systemGray6), in: Capsule())
+        }
+    }
+}
+struct GlassButtonModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.glassProminent)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
     }
 }
 struct MessageRow: View {
