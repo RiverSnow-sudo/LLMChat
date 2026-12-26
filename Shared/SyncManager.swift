@@ -8,11 +8,13 @@ let syncSide = "phone"
 private let kSender = "sender"
 private let kConversations = "conversations"
 private let kProviders = "providers"
+private let kSettings = "settings"
 @MainActor
 final class SyncManager: NSObject, ObservableObject {
     static let shared = SyncManager()
     var onReceiveConversations: (([Conversation]) -> Void)?
     var onReceiveProviders: (([ProviderConfig]) -> Void)?
+    var onReceiveSettings: ((AppSettings) -> Void)?
     private override init() {
         super.init()
         if WCSession.isSupported() {
@@ -32,6 +34,10 @@ final class SyncManager: NSObject, ObservableObject {
     func sendProviders(_ list: [ProviderConfig]) {
         guard let data = encode(list) else { return }
         send([kProviders: data])
+    }
+    func sendSettings(_ settings: AppSettings) {
+        guard let data = encode(settings) else { return }
+        send([kSettings: data])
     }
     private func send(_ payload: [String: Any]) {
         guard WCSession.isSupported() else { return }
@@ -62,6 +68,10 @@ extension SyncManager: WCSessionDelegate {
         if let data = userInfo[kProviders] as? Data,
            let list = try? dec.decode([ProviderConfig].self, from: data) {
             Task { @MainActor in self.onReceiveProviders?(list) }
+        }
+        if let data = userInfo[kSettings] as? Data,
+           let settings = try? dec.decode(AppSettings.self, from: data) {
+            Task { @MainActor in self.onReceiveSettings?(settings) }
         }
     }
 }

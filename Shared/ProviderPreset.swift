@@ -2,16 +2,19 @@ import Foundation
 enum AuthStyle: String, Codable, CaseIterable {
     case bearer
     case xApiKey
+    case deepseekAccount
     var headerName: String {
         switch self {
         case .bearer: return "Authorization"
         case .xApiKey: return "x-api-key"
+        case .deepseekAccount: return "x-dsh-auth-token"
         }
     }
     func headerValue(_ key: String) -> String {
         switch self {
         case .bearer: return "Bearer \(key)"
         case .xApiKey: return key
+        case .deepseekAccount: return key
         }
     }
 }
