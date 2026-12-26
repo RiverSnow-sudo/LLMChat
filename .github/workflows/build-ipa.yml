@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 env:
-  VERSION: beta0.0.2
+  VERSION: beta0.0.3
 jobs:
   build:
     runs-on: xcode-27
