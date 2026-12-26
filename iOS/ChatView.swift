@@ -130,7 +130,8 @@ struct ChatView: View {
                 }
                 HStack(spacing: 8) {
                     Button {
-                        withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
                             showAttachPanel = true
                         }
                     } label: {
@@ -143,7 +144,8 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                     .simultaneousGesture(DragGesture(minimumDistance: 8).onEnded { value in
                         if value.translation.height < -30 {
-                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
                                 showAttachPanel = true
                             }
                         }
@@ -190,7 +192,7 @@ struct ChatView: View {
                     Color.black.opacity(0.3)
                         .ignoresSafeArea()
                         .onTapGesture {
-                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                            withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
                                 showAttachPanel = false
                             }
                         }
@@ -225,7 +227,7 @@ struct ChatView: View {
                             store.lastError = "定时任务暂不支持"
                         },
                         onDismiss: {
-                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                            withAnimation(.interpolatingSpring(stiffness: 280, damping: 20)) {
                                 showAttachPanel = false
                             }
                         }
@@ -235,7 +237,7 @@ struct ChatView: View {
                 .zIndex(10)
             }
         }
-        .animation(.interpolatingSpring(stiffness: 300, damping: 22), value: showAttachPanel)
+        .animation(.interpolatingSpring(stiffness: 280, damping: 20), value: showAttachPanel)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
