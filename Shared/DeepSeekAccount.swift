@@ -3,13 +3,134 @@ import Combine
 import CryptoKit
 import Network
 
+struct DeepSeekProfile: Codable, Equatable {
+    var name: String?
+    var phone: String?
+    var avatarURL: String?
+}
+
 @MainActor
 final class DeepSeekAccountManager: ObservableObject {
     static let shared = DeepSeekAccountManager()
     @Published var isSigningIn = false
     @Published var status = ""
     @Published var authorizeURL: URL?
+    @Published var profile: DeepSeekProfile?
+    @Published var balance: String?
     var onToken: ((String) -> Void)?
+
+    private let profileCacheKey = "deepSeekProfileCache"
+
+    init() {
+        if let s = UserDefaults.standard.string(forKey: profileCacheKey),
+           let d = s.data(using: .utf8),
+           let p = try? JSONDecoder().decode(DeepSeekProfile.self, from: d) {
+            profile = p
+        }
+    }
+
+    func refresh(token: String) {
+        guard !token.isEmpty else { return }
+        Task {
+            await fetchProfile(token: token)
+            await fetchBalance(token: token)
+        }
+    }
+
+    func fetchProfile(token: String) async {
+        guard let url = URL(string: "\(issuer)/auth-api/v0/users/current") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 20
+        applyClientHeaders(&req)
+        req.setValue(token, forHTTPHeaderField: "x-dsh-auth-token")
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode), !data.isEmpty else { return }
+            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            let dataObj = obj["data"] as? [String: Any] ?? obj
+            let biz = dataObj["biz_data"] as? [String: Any] ?? dataObj
+            let idProfile = biz["id_profile"] as? [String: Any] ?? biz
+            let avatar = Self.stringValue(idProfile["picture"]) ?? Self.stringValue(idProfile["avatar"])
+                ?? Self.stringValue(biz["picture"]) ?? Self.stringValue(biz["avatar"])
+                ?? Self.findString(in: obj, keys: ["picture", "avatar", "avatar_url", "avatarurl", "head_image"])
+            let name = Self.stringValue(idProfile["name"]) ?? Self.stringValue(idProfile["nickname"])
+                ?? Self.stringValue(biz["nickname"]) ?? Self.stringValue(biz["name"])
+                ?? Self.stringValue(biz["username"]) ?? Self.stringValue(dataObj["name"])
+            let phone = Self.stringValue(biz["mobile"]) ?? Self.stringValue(biz["phone"])
+                ?? Self.stringValue(biz["phone_number"]) ?? Self.stringValue(dataObj["mobile"])
+                ?? Self.stringValue(dataObj["phone"])
+                ?? Self.findString(in: obj, keys: ["mobile", "phone", "phone_number"])
+            let p = DeepSeekProfile(name: name, phone: phone, avatarURL: avatar)
+            if p.name != nil || p.phone != nil || p.avatarURL != nil {
+                profile = p
+                if let d = try? JSONEncoder().encode(p), let str = String(data: d, encoding: .utf8) {
+                    UserDefaults.standard.set(str, forKey: profileCacheKey)
+                }
+            }
+        } catch { }
+    }
+
+    func fetchBalance(token: String) async {
+        guard let url = URL(string: "\(issuer)/api/v0/users/get_user_summary") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 20
+        applyClientHeaders(&req)
+        req.setValue(token, forHTTPHeaderField: "x-dsh-auth-token")
+        do {
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode), !data.isEmpty else { return }
+            let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            if let raw = Self.findValue(in: obj, keyContains: "balance") {
+                if let num = raw as? NSNumber {
+                    balance = "¥\(num.doubleValue == num.doubleValue.rounded() ? String(Int(num.doubleValue)) : String(format: "%.2f", num.doubleValue))"
+                } else if let str = raw as? String, !str.isEmpty {
+                    balance = str.hasPrefix("¥") ? str : "¥\(str)"
+                }
+            }
+        } catch { }
+    }
+
+    private static func stringValue(_ any: Any?) -> String? {
+        if let s = any as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return s }
+        if let n = any as? NSNumber { return n.stringValue }
+        return nil
+    }
+
+    private static func findString(in obj: Any, keys: [String]) -> String? {
+        let wanted = Set(keys.map { $0.lowercased() })
+        if let dict = obj as? [String: Any] {
+            for (k, v) in dict where wanted.contains(k.lowercased()) {
+                if let s = stringValue(v), s != "0", s != "1" { return s }
+            }
+            for v in dict.values {
+                if let found = findString(in: v, keys: keys) { return found }
+            }
+        } else if let arr = obj as? [Any] {
+            for v in arr {
+                if let found = findString(in: v, keys: keys) { return found }
+            }
+        }
+        return nil
+    }
+
+    private static func findValue(in obj: Any, keyContains: String) -> Any? {
+        if let dict = obj as? [String: Any] {
+            for (k, v) in dict where k.lowercased().contains(keyContains) {
+                if let s = stringValue(v), !s.isEmpty { return s }
+                if let n = v as? NSNumber { return n }
+            }
+            for v in dict.values {
+                if let found = findValue(in: v, keyContains: keyContains) { return found }
+            }
+        } else if let arr = obj as? [Any] {
+            for v in arr {
+                if let found = findValue(in: v, keyContains: keyContains) { return found }
+            }
+        }
+        return nil
+    }
 
     private let issuer = "https://platform.deepseek.com"
     private var listener: NWListener?
@@ -207,6 +328,7 @@ final class DeepSeekAccountManager: ObservableObject {
                 self.status = "已登录"
                 self.isSigningIn = false
                 self.authorizeURL = nil
+                self.refresh(token: token)
                 self.onToken?(token)
             } catch {
                 self.fail("登录失败：\(error.localizedDescription)")
