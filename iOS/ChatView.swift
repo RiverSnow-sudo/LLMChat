@@ -18,7 +18,6 @@ struct ChatView: View {
     @State private var showCamera = false
     @State private var showAttachPanel = false
     @State private var inputHidden = false
-    @State private var lastScrollY: CGFloat = 0
     @State private var photoItem: PhotosPickerItem?
     @State private var editMessage: ChatMessage?
     @State private var editText = ""
@@ -96,17 +95,17 @@ struct ChatView: View {
                     }
                     .padding()
                     .padding(.bottom, 150)
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.preference(key: ChatScrollOffsetKey.self,
-                                                   value: geo.frame(in: .named("chatScroll")).minY)
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12)
+                        .onChanged { value in
+                            if value.translation.height > 25 {
+                                hideInput()
+                            } else if value.translation.height < -25 {
+                                showInput()
+                            }
                         }
-                    )
-                }
-                .coordinateSpace(name: "chatScroll")
-                .onPreferenceChange(ChatScrollOffsetKey.self) { y in
-                    handleScroll(y)
-                }
+                )
                 .onTapGesture {
                     showInput()
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
@@ -425,14 +424,9 @@ struct ChatView: View {
         }
     }
 
-    private func handleScroll(_ y: CGFloat) {
-        let delta = y - lastScrollY
-        lastScrollY = y
-        guard abs(delta) > 1.5 else { return }
-        if delta > 2, !inputHidden {
+    private func hideInput() {
+        if !inputHidden {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = true }
-        } else if delta < -2, inputHidden {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { inputHidden = false }
         }
     }
 
@@ -524,13 +518,6 @@ struct ChatView: View {
         } catch {
             store.lastError = "导出失败：\(error.localizedDescription)"
         }
-    }
-}
-
-private struct ChatScrollOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
     }
 }
 
