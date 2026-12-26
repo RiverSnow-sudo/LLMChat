@@ -18,6 +18,7 @@ struct LLMChatApp: App {
             ConversationListView()
                 .environmentObject(store)
                 .preferredColorScheme(colorScheme)
+                .animation(.easeInOut(duration: 0.35), value: themeMode)
         }
     }
 }
