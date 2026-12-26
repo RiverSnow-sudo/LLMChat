@@ -1,6 +1,7 @@
 import SwiftUI
 struct SystemPromptView: View {
     @EnvironmentObject var store: ChatStore
+    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         Form {
             Section {
@@ -16,6 +17,7 @@ struct SystemPromptView: View {
                 Text("留空则不发送 system 消息。")
             }
         }
+        .captureColorSchemeBackground()
         .navigationTitle("System Prompt")
         .navigationBarTitleDisplayMode(.inline)
     }

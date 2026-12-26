@@ -1,6 +1,7 @@
 import SwiftUI
 struct ConversationQuickView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     let conversation: Conversation
     var body: some View {
         NavigationStack {
@@ -23,6 +24,7 @@ struct ConversationQuickView: View {
                 }
                 .padding()
             }
+            .background(AppTheme.background(colorScheme).ignoresSafeArea())
             .navigationTitle(conversation.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
