@@ -83,8 +83,15 @@ final class DeepSeekAccountManager: ObservableObject {
             guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode), !data.isEmpty else { return }
             let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
             if let raw = Self.findValue(in: obj, keyContains: "balance") {
+                var value: Double?
                 if let num = raw as? NSNumber {
-                    balance = "¥\(num.doubleValue == num.doubleValue.rounded() ? String(Int(num.doubleValue)) : String(format: "%.2f", num.doubleValue))"
+                    value = num.doubleValue
+                } else if let str = raw as? String {
+                    let cleaned = str.replacingOccurrences(of: "¥", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    value = Double(cleaned)
+                }
+                if let v = value {
+                    balance = String(format: "¥%.2f", v)
                 } else if let str = raw as? String, !str.isEmpty {
                     balance = str.hasPrefix("¥") ? str : "¥\(str)"
                 }
