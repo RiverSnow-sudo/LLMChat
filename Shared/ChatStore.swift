@@ -1,4 +1,18 @@
 import Foundation
+struct QueuedSend {
+    let conversationID: UUID
+    let text: String
+    let attachments: [ChatAttachment]
+}
+struct BackupPayload: Codable {
+    var conversations: [Conversation]
+    var systemPrompt: String
+    var deepThinking: Bool
+    var webSearch: Bool
+    var selectedModel: String
+    var modelMemories: [String: String]
+    var autoMemory: Bool
+}
 @MainActor
 final class ChatStore: ObservableObject {
     @Published var conversations: [Conversation] = []
@@ -15,6 +29,8 @@ final class ChatStore: ObservableObject {
     @Published var searchConfig = SearchConfig()
     @Published var modelMemories: [String: String] = [:]
     @Published var autoMemory: Bool = true
+    @Published var pendingSends: [QueuedSend] = []
+    private var replyTask: Task<Void, Never>?
     private let convURL: URL
     init() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -261,7 +277,33 @@ final class ChatStore: ObservableObject {
     }
     func send(_ text: String, conversationID: UUID, attachments: [ChatAttachment] = []) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty || !attachments.isEmpty, !isStreaming else { return }
+        guard !trimmed.isEmpty || !attachments.isEmpty else { return }
+        guard providers.first(where: { $0.id == selectedProviderID }) ?? providers.first != nil else {
+            lastError = "请先在设置里添加 API 服务商"
+            return
+        }
+        guard !selectedModel.isEmpty else {
+            lastError = "请先选择模型"
+            return
+        }
+        let deepSeekSearchProvider: ProviderConfig? = providers.first(where: { $0.authStyle == .deepseekAccount && !$0.apiKey.isEmpty })
+            ?? providers.first(where: { ($0.name.lowercased().contains("deepseek") || $0.baseURL.lowercased().contains("deepseek")) && !$0.apiKey.isEmpty })
+        if webSearch, deepSeekSearchProvider == nil {
+            lastError = "联网搜索需要 DeepSeek 服务商或 DeepSeek Harness 账号"
+            return
+        }
+        lastError = nil
+        let userMessage = ChatMessage(role: "user", content: trimmed,
+                                      attachments: attachments.isEmpty ? nil : attachments)
+        append(userMessage, to: conversationID)
+        if isStreaming {
+            pendingSends.append(QueuedSend(conversationID: conversationID, text: trimmed, attachments: attachments))
+            return
+        }
+        startReply(conversationID: conversationID)
+    }
+
+    private func startReply(conversationID: UUID) {
         guard let provider = providers.first(where: { $0.id == selectedProviderID }) ?? providers.first else {
             lastError = "请先在设置里添加 API 服务商"
             return
@@ -277,11 +319,10 @@ final class ChatStore: ObservableObject {
             lastError = "联网搜索需要 DeepSeek 服务商或 DeepSeek Harness 账号"
             return
         }
-        lastError = nil
-        let userMessage = ChatMessage(role: "user", content: trimmed,
-                                      attachments: attachments.isEmpty ? nil : attachments)
-        append(userMessage, to: conversationID)
         let history = conversations.first { $0.id == conversationID }?.messages ?? []
+        guard !history.isEmpty else { return }
+        let lastText = history.last(where: { $0.role == "user" })?.content ?? ""
+        let trimmed = lastText.trimmingCharacters(in: .whitespacesAndNewlines)
         let convPrompt = conversations.first { $0.id == conversationID }?.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let sys = convPrompt.isEmpty ? systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines) : convPrompt
         var requestMessages = history
@@ -294,7 +335,7 @@ final class ChatStore: ObservableObject {
         isStreaming = true
         streamingText = ""
         streamingReasoning = ""
-        Task { [weak self] in
+        replyTask = Task { [weak self] in
             guard let self else { return }
             var messages = requestMessages
             if useSearch {
@@ -311,17 +352,30 @@ final class ChatStore: ObservableObject {
                         }
                     }
                 } catch {
-                    self.lastError = "联网搜索失败：\(error.localizedDescription)"
+                    if !Task.isCancelled {
+                        self.lastError = "联网搜索失败：\(error.localizedDescription)"
+                    }
                 }
             }
-            do {
-                for try await delta in client.stream(model: model, messages: messages, thinking: useThinking) {
-                    if let r = delta.reasoning { self.streamingReasoning += r }
-                    if let c = delta.content { self.streamingText += c }
+            var wasStopped = false
+            if !Task.isCancelled {
+                do {
+                    for try await delta in client.stream(model: model, messages: messages, thinking: useThinking) {
+                        if Task.isCancelled { wasStopped = true; break }
+                        if let r = delta.reasoning { self.streamingReasoning += r }
+                        if let c = delta.content { self.streamingText += c }
+                    }
+                } catch {
+                    if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+                        wasStopped = true
+                    } else {
+                        self.lastError = error.localizedDescription
+                    }
                 }
-            } catch {
-                self.lastError = error.localizedDescription
+            } else {
+                wasStopped = true
             }
+            if Task.isCancelled { wasStopped = true }
             if !self.streamingText.isEmpty || !self.streamingReasoning.isEmpty {
                 let reply = ChatMessage(
                     role: "assistant",
@@ -334,9 +388,87 @@ final class ChatStore: ObservableObject {
             self.isStreaming = false
             self.streamingText = ""
             self.streamingReasoning = ""
-            await self.generateTitleIfNeeded(for: conversationID)
-            await self.updateMemoryIfNeeded(for: conversationID, model: model)
+            if !wasStopped {
+                await self.generateTitleIfNeeded(for: conversationID)
+                await self.updateMemoryIfNeeded(for: conversationID, model: model)
+            }
+            self.replyTask = nil
+            self.flushPending(for: conversationID)
         }
+    }
+
+    /// 当前回复还在跑时用户插话：消息已经显示在对话里，等这轮回复结束后自动接着发。
+    private func flushPending(for conversationID: UUID) {
+        guard !isStreaming, pendingSends.contains(where: { $0.conversationID == conversationID }) else { return }
+        pendingSends.removeAll { $0.conversationID == conversationID }
+        startReply(conversationID: conversationID)
+    }
+
+    func stopStreaming() {
+        replyTask?.cancel()
+        if replyTask == nil {
+            isStreaming = false
+            streamingText = ""
+            streamingReasoning = ""
+        }
+    }
+
+    func regenerate(conversationID: UUID) {
+        guard !isStreaming,
+              let i = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+        if let lastIdx = conversations[i].messages.lastIndex(where: { $0.role == "assistant" }) {
+            conversations[i].messages.remove(at: lastIdx)
+            conversations[i].updatedAt = Date()
+            persistAndSync()
+            startReply(conversationID: conversationID)
+        }
+    }
+
+    func editAndResend(conversationID: UUID, messageID: UUID, newText: String) {
+        guard !isStreaming,
+              let i = conversations.firstIndex(where: { $0.id == conversationID }),
+              let idx = conversations[i].messages.firstIndex(where: { $0.id == messageID }) else { return }
+        let attachments = conversations[i].messages[idx].attachments ?? []
+        conversations[i].messages.removeSubrange(idx...)
+        conversations[i].updatedAt = Date()
+        persistAndSync()
+        send(newText, conversationID: conversationID, attachments: attachments)
+    }
+
+    func exportBackup() -> BackupPayload {
+        BackupPayload(conversations: conversations,
+                      systemPrompt: systemPrompt,
+                      deepThinking: deepThinking,
+                      webSearch: webSearch,
+                      selectedModel: selectedModel,
+                      modelMemories: modelMemories,
+                      autoMemory: autoMemory)
+    }
+
+    @discardableResult
+    func importBackup(_ p: BackupPayload) -> Int {
+        var merged = conversations
+        var added = 0
+        for c in p.conversations {
+            if let i = merged.firstIndex(where: { $0.id == c.id }) {
+                if c.updatedAt > merged[i].updatedAt { merged[i] = c }
+            } else {
+                merged.append(c)
+                added += 1
+            }
+        }
+        conversations = merged.sorted { a, b in
+            if a.isPinned != b.isPinned { return a.isPinned }
+            return a.updatedAt > b.updatedAt
+        }
+        if !p.systemPrompt.isEmpty { systemPrompt = p.systemPrompt }
+        deepThinking = p.deepThinking
+        webSearch = p.webSearch
+        if !p.modelMemories.isEmpty { modelMemories.merge(p.modelMemories) { _, new in new } }
+        autoMemory = p.autoMemory
+        if !p.selectedModel.isEmpty { selectedModel = p.selectedModel }
+        persistAndSync()
+        return added
     }
 
     /// 把该模型专属的记忆作为系统消息插入请求。
