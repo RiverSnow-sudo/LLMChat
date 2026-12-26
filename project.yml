@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "0.0.1"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
@@ -68,6 +68,7 @@ targets:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: LLMChat
+        LLMChatBetaVersion: beta0.0.1
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -128,6 +129,7 @@ targets:
       path: watchOS/Info.plist
       properties:
         CFBundleDisplayName: LLMChat
+        LLMChatBetaVersion: beta0.0.1
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.riversnow.LLMChat
         WKWatchOnly: false
