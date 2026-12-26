@@ -11,6 +11,7 @@ struct ConversationListView: View {
     @State private var quickViewTarget: Conversation?
     @State private var searchText = ""
     @State private var showSettingsPage = false
+    @State private var settingsTabBarVisible = true
 
     private var items: [Conversation] { store.displayConversations }
     private var menuWidth: CGFloat { min(UIScreen.main.bounds.width * 0.82, 340) }
@@ -28,11 +29,35 @@ struct ConversationListView: View {
             if showSettingsPage {
                 SettingsHomeView(onBack: {
                     withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
-                })
+                }, tabBarVisible: $settingsTabBarVisible)
                 .transition(.opacity)
             } else {
                 listView
                     .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !showMenu && (showSettingsPage ? settingsTabBarVisible : path.isEmpty) {
+                BottomTabBar(
+                    selected: showSettingsPage ? .menu : .chats,
+                    onChats: {
+                        if showSettingsPage {
+                            settingsTabBarVisible = true
+                            withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
+                        } else {
+                            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
+                            if !path.isEmpty { path = [] }
+                        }
+                    },
+                    onMenu: {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        if !showSettingsPage {
+                            settingsTabBarVisible = true
+                            withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = true }
+                        }
+                    }
+                )
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
         .animation(.easeInOut(duration: 0.22), value: showSettingsPage)
@@ -128,23 +153,6 @@ struct ConversationListView: View {
                 }
             }
         }
-        .overlay(alignment: .bottom) {
-            if path.isEmpty && !showMenu {
-                BottomTabBar(
-                    selected: .chats,
-                    onChats: {
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
-                        if !path.isEmpty { path = [] }
-                    },
-                    onMenu: {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        showSettingsPage = true
-                    }
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-            }
-        }
         .overlay {
             ZStack(alignment: .leading) {
                 if showMenu {
@@ -168,6 +176,14 @@ struct ConversationListView: View {
                 .accessibilityHidden(!showMenu)
             }
             .zIndex(30)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { value in
+                        if showMenu, value.translation.width < -70, abs(value.translation.height) < 70 {
+                            closeMenu()
+                        }
+                    }
+            )
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 30)

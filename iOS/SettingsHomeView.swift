@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsHomeView: View {
     @EnvironmentObject var store: ChatStore
     let onBack: () -> Void
+    @Binding var tabBarVisible: Bool
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var account = DeepSeekAccountManager.shared
     @AppStorage("themeMode") private var themeMode = "system"
@@ -112,13 +113,8 @@ struct SettingsHomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 110)
             }
-            .overlay(alignment: .bottom) {
-                BottomTabBar(
-                    selected: .menu,
-                    onChats: { onBack() },
-                    onMenu: { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                )
-            }
+            .onAppear { tabBarVisible = true }
+            .onDisappear { tabBarVisible = false }
             .background(AppTheme.background(colorScheme).ignoresSafeArea())
             .navigationTitle("模型设置")
             .navigationBarTitleDisplayMode(.inline)
