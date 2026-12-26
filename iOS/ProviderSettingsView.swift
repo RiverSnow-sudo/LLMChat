@@ -112,7 +112,7 @@ struct ProviderSettingsView: View {
                         HStack {
                             Text("当前模型")
                             Spacer()
-                            Text(store.selectedModel.isEmpty ? "未选择" : store.selectedModel)
+                            Text(store.selectedModel.isEmpty ? "未选择" : store.displayName(for: store.selectedModel))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -273,6 +273,7 @@ struct ProviderDraftEditView: View {
                           ))
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle(provider.name)
         .toolbar {
@@ -343,6 +344,7 @@ struct ProviderEditView: View {
                           ))
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .captureColorSchemeBackground()
         .navigationTitle(provider.name)
         .toolbar {
