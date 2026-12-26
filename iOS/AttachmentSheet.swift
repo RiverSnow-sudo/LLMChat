@@ -21,24 +21,26 @@ final class RecentPhotosLoader: ObservableObject {
     }
 
     private func fetchRecent() {
-        let opts = PHFetchOptions()
-        opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        opts.fetchLimit = 8
-        let assets = PHAsset.fetchAssets(with: .image, options: opts)
-        let manager = PHImageManager.default()
-        let size = CGSize(width: 300, height: 300)
-        var collected: [UIImage] = []
-        let group = DispatchGroup()
-        assets.enumerateObjects { asset, _, _ in
-            group.enter()
-            manager.requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: nil) { img, _ in
-                if let img { collected.append(img) }
-                group.leave()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let opts = PHFetchOptions()
+            opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            opts.fetchLimit = 8
+            let assets = PHAsset.fetchAssets(with: .image, options: opts)
+            let manager = PHImageManager.default()
+            let requestOptions = PHImageRequestOptions()
+            requestOptions.isSynchronous = true
+            requestOptions.deliveryMode = .highQualityFormat
+            requestOptions.resizeMode = .fast
+            let size = CGSize(width: 300, height: 300)
+            var collected: [UIImage] = []
+            assets.enumerateObjects { asset, _, _ in
+                manager.requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: requestOptions) { img, _ in
+                    if let img { collected.append(img) }
+                }
             }
-        }
-        group.notify(queue: .main) {
-            Task { @MainActor in
-                self.images = collected
+            let result = collected
+            await MainActor.run {
+                self?.images = result
             }
         }
     }
