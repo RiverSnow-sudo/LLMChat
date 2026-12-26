@@ -171,9 +171,8 @@ struct ChatView: View {
                         }
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 20, weight: .medium))
                             .frame(width: 34, height: 34)
-                            .background(Color(.systemGray5), in: Circle())
                             .foregroundStyle(.primary)
                     }
                     .buttonStyle(.plain)
@@ -186,7 +185,7 @@ struct ChatView: View {
                         }
                     })
 
-                    TextField("说点什么…", text: $input, axis: .vertical)
+                    TextField("发消息", text: $input, axis: .vertical)
                         .lineLimit(1...4)
                         .textFieldStyle(.plain)
 
@@ -209,9 +208,9 @@ struct ChatView: View {
                     } label: {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.black)
                             .frame(width: 36, height: 36)
-                            .background(Color.black, in: Circle())
+                            .background(Color.white, in: Circle())
                     }
                     .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty)
                     .opacity(input.trimmingCharacters(in: .whitespaces).isEmpty && pendingAttachments.isEmpty ? 0.4 : 1)
@@ -293,6 +292,7 @@ struct ChatView: View {
         }
         .animation(.interpolatingSpring(stiffness: 280, damping: 20), value: showAttachPanel)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Button {
@@ -641,14 +641,19 @@ struct MessageRow: View {
                 .padding(10)
                 .background(Color.gray.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            MarkdownContentView(text: message.content, fillWidth: message.role != "user")
-                .foregroundStyle(message.role == "user" ? Color.white : Color.primary)
-                .tint(message.role == "user" ? Color.white : Color.accentColor)
-                .padding(8)
-                .background(message.role == "user"
-                            ? Color(red: 0x4D / 255.0, green: 0x6B / 255.0, blue: 0xFB / 255.0)
-                            : Color.gray.opacity(0.15))
-                .cornerRadius(28)
+            if message.role == "user" {
+                MarkdownContentView(text: message.content, fillWidth: false)
+                    .foregroundStyle(Color.white)
+                    .tint(Color.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(red: 0x4D / 255.0, green: 0x6B / 255.0, blue: 0xFB / 255.0))
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            } else {
+                MarkdownContentView(text: message.content, fillWidth: true)
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 2)
+            }
             if let m = message.modelName {
                 Text(m).font(.caption2).foregroundStyle(.tertiary)
             }
