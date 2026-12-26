@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsHomeView: View {
     @EnvironmentObject var store: ChatStore
-    @Environment(\.dismiss) private var dismiss
+    let onBack: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var account = DeepSeekAccountManager.shared
     @AppStorage("themeMode") private var themeMode = "system"
@@ -115,7 +115,7 @@ struct SettingsHomeView: View {
             .overlay(alignment: .bottom) {
                 BottomTabBar(
                     selected: .menu,
-                    onChats: { dismiss() },
+                    onChats: { onBack() },
                     onMenu: { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                 )
             }
@@ -126,7 +126,7 @@ struct SettingsHomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        dismiss()
+                        onBack()
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 17, weight: .semibold))

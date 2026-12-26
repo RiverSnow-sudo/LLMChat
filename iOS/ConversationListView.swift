@@ -24,6 +24,21 @@ struct ConversationListView: View {
     }
 
     var body: some View {
+        ZStack {
+            if showSettingsPage {
+                SettingsHomeView(onBack: {
+                    withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
+                })
+                .transition(.opacity)
+            } else {
+                listView
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: showSettingsPage)
+    }
+
+    private var listView: some View {
         NavigationStack(path: $path) {
             List {
                 ForEach(filteredItems) { conv in
@@ -163,9 +178,6 @@ struct ConversationListView: View {
                 }
         )
         .animation(.spring(response: 0.36, dampingFraction: 0.82), value: showMenu)
-        .fullScreenCover(isPresented: $showSettingsPage) {
-            SettingsHomeView()
-        }
         .sheet(item: $menuDestination) { dest in
             switch dest {
             case .providers:
