@@ -140,6 +140,8 @@ func parseMarkdownBlocks(_ text: String) -> [MarkdownBlock] {
 
 struct MarkdownContentView: View {
     let text: String
+    /// 是否撑满可用宽度；用户气泡传 false 让气泡贴合内容、靠右显示。
+    var fillWidth: Bool = true
 
     private var blocks: [MarkdownBlock] {
         parseMarkdownBlocks(text)
@@ -152,12 +154,12 @@ struct MarkdownContentView: View {
                 case .paragraph(let s):
                     Text(s.markdownAttributed)
                         .watchSafeTextSelection()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
                 case .heading(let level, let s):
                     Text(s.markdownAttributed)
                         .font(headingFont(level))
                         .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
                 case .code(let lang, let code):
                     VStack(alignment: .leading, spacing: 4) {
                         if !lang.isEmpty {
@@ -170,7 +172,7 @@ struct MarkdownContentView: View {
                         }
                     }
                     .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
                     .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 case .bullet(let items):
                     VStack(alignment: .leading, spacing: 4) {
@@ -203,7 +205,7 @@ struct MarkdownContentView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
     }
 
     private func headingFont(_ level: Int) -> Font {
