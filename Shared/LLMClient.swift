@@ -96,7 +96,8 @@ struct LLMClient {
         }
         return parts
     }
-    private func applyThinkingOptions(to payload: inout [String: Any], thinking: Bool) {
+    private func applyThinkingOptions(to payload: inout [String: Any], thinking: Bool, effort: String) {
+        let standardEffort = effort == "max" ? "high" : effort
         switch vendor() {
         case "deepseek":
             payload["thinking"] = ["type": thinking ? "enabled" : "disabled"]
@@ -105,15 +106,15 @@ struct LLMClient {
         case "zhipu":
             payload["thinking"] = ["type": thinking ? "enabled" : "disabled"]
         case "openrouter":
-            payload["reasoning"] = ["enabled": thinking]
+            payload["reasoning"] = ["enabled": thinking, "effort": standardEffort]
         case "moonshot":
             payload["thinking"] = ["type": thinking ? "enabled" : "disabled"]
         case "openai":
-            payload["reasoning_effort"] = thinking ? "high" : "minimal"
+            payload["reasoning_effort"] = thinking ? standardEffort : "minimal"
         case "gemini":
-            payload["reasoning_effort"] = thinking ? "high" : "low"
+            payload["reasoning_effort"] = thinking ? standardEffort : "low"
         default:
-            payload["reasoning_effort"] = thinking ? "high" : "low"
+            payload["reasoning_effort"] = thinking ? standardEffort : "low"
         }
     }
     private func openStream(_ req: URLRequest) async throws -> URLSession.AsyncBytes {
@@ -126,9 +127,9 @@ struct LLMClient {
         }
         return bytes
     }
-    func stream(model: String, messages: [ChatMessage], thinking: Bool = false) -> AsyncThrowingStream<StreamDelta, Error> {
+    func stream(model: String, messages: [ChatMessage], thinking: Bool = false, effort: String = "high") -> AsyncThrowingStream<StreamDelta, Error> {
         if provider.authStyle == .deepseekAccount {
-            return streamMessages(model: model, messages: messages, thinking: thinking)
+            return streamMessages(model: model, messages: messages, thinking: thinking, effort: effort)
         }
         let this = self
         return AsyncThrowingStream { continuation in
@@ -139,7 +140,7 @@ struct LLMClient {
                         "stream": true,
                         "messages": messages.map { ["role": $0.role, "content": this.chatContent(for: $0)] }
                     ]
-                    this.applyThinkingOptions(to: &payload, thinking: thinking)
+                    this.applyThinkingOptions(to: &payload, thinking: thinking, effort: effort)
                     let thinkingKeys = ["thinking", "enable_thinking", "reasoning", "reasoning_effort"]
                     let hasThinkingOption = thinkingKeys.contains { payload[$0] != nil }
                     var req = try this.makeRequest(path: "/chat/completions", method: "POST")
@@ -186,7 +187,7 @@ struct LLMClient {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
-    private func streamMessages(model: String, messages: [ChatMessage], thinking: Bool) -> AsyncThrowingStream<StreamDelta, Error> {
+    private func streamMessages(model: String, messages: [ChatMessage], thinking: Bool, effort: String = "high") -> AsyncThrowingStream<StreamDelta, Error> {
         let this = self
         return AsyncThrowingStream { continuation in
             let task = Task {
@@ -207,7 +208,7 @@ struct LLMClient {
                     if !systemParts.isEmpty { payload["system"] = systemParts.joined(separator: "\n\n") }
                     if thinking {
                         payload["thinking"] = ["type": "enabled"]
-                        payload["output_config"] = ["effort": "high"]
+                        payload["output_config"] = ["effort": effort]
                     } else {
                         payload["thinking"] = ["type": "disabled"]
                     }
