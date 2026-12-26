@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SideQuestionView: View {
     @EnvironmentObject var store: ChatStore
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     let conversationID: UUID
     @State private var input = ""
@@ -46,8 +47,7 @@ struct SideQuestionView: View {
                         ProgressView()
                     }
                     if !answer.isEmpty {
-                        Text(answer)
-                            .textSelection(.enabled)
+                        MarkdownContentView(text: answer)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if let error {
@@ -76,6 +76,7 @@ struct SideQuestionView: View {
             }
             .padding(12)
         }
+        .background(AppTheme.background(colorScheme).ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
     }
 

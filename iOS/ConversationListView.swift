@@ -1,6 +1,7 @@
 import SwiftUI
 struct ConversationListView: View {
     @EnvironmentObject var store: ChatStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showSettings = false
     @State private var path: [UUID] = []
     @State private var renameTarget: Conversation?
@@ -55,7 +56,12 @@ struct ConversationListView: View {
             .navigationTitle("对话")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("设置") { showSettings = true }
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("设置")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -84,6 +90,7 @@ struct ConversationListView: View {
                 }
             }
         }
+        .appScreenBackground(colorScheme)
         .sheet(isPresented: $showSettings) {
             ProviderSettingsView()
         }
@@ -91,17 +98,31 @@ struct ConversationListView: View {
 }
 struct ConversationPreviewCard: View {
     let conversation: Conversation
+    private var recentMessages: [ChatMessage] {
+        Array(conversation.messages.suffix(6))
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(conversation.title).font(.headline)
-            Text(conversation.messages.last?.content ?? "空对话")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(4)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(conversation.title).font(.headline).lineLimit(1)
+            if recentMessages.isEmpty {
+                Text("空对话").font(.caption).foregroundStyle(.secondary)
+            } else {
+                ForEach(recentMessages) { m in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(m.role == "user" ? "你" : "AI")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(m.content)
+                            .font(.subheadline)
+                            .lineLimit(4)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+            }
         }
-        .padding()
-        .frame(width: 260, alignment: .leading)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(18)
+        .padding(20)
+        .frame(width: 360, height: 430, alignment: .topLeading)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
 }
