@@ -96,6 +96,7 @@ struct ChatView: View {
                     .padding()
                     .padding(.bottom, 150)
                 }
+                .modifier(NoTopScrollEdgeEffect())
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 12)
                         .onChanged { value in
@@ -530,6 +531,16 @@ struct ActivityView: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+struct NoTopScrollEdgeEffect: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            content
+        }
+    }
 }
 
 struct HeaderGlassModifier: ViewModifier {
