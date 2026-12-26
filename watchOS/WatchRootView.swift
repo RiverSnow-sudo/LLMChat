@@ -1,0 +1,80 @@
+import SwiftUI
+struct WatchRootView: View {
+    @EnvironmentObject var store: ChatStore
+    @State private var input = ""
+    @State private var conversationID: UUID?
+    private var conv: Conversation? {
+        store.conversations.first { $0.id == conversationID }
+    }
+    var body: some View {
+        VStack(spacing: 4) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(conv?.messages ?? []) { m in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.role == "user" ? "我" : "AI")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                                Text(m.content).font(.system(size: 14))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(m.id)
+                        }
+                        if store.isStreaming {
+                            Text(store.streamingText.isEmpty ? "…" : store.streamingText)
+                                .font(.system(size: 14))
+                                .id("streaming")
+                        }
+                    }
+                }
+                .onChange(of: conv?.messages.count ?? 0) { _, _ in
+                    withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
+                }
+            }
+            if let err = store.lastError {
+                Text(err).font(.system(size: 10)).foregroundStyle(.red)
+            }
+            HStack(spacing: 4) {
+                TextField("输入", text: $input).font(.system(size: 14))
+                Button {
+                    guard let id = conversationID else { return }
+                    store.send(input, conversationID: id)
+                    input = ""
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .disabled(input.isEmpty || store.isStreaming)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    ForEach(store.providers) { p in
+                        Section(p.name) {
+                            ForEach(p.models, id: \.self) { m in
+                                Button(m) {
+                                    store.selectedProviderID = p.id
+                                    store.selectedModel = m
+                                    store.persist()
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "cpu")
+                }
+            }
+        }
+        .onAppear {
+            if conversationID == nil {
+                if let first = store.conversations.first {
+                    conversationID = first.id
+                } else {
+                    conversationID = store.newConversation().id
+                }
+            }
+        }
+    }
+}
