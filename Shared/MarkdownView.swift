@@ -151,7 +151,7 @@ struct MarkdownContentView: View {
                 switch block.kind {
                 case .paragraph(let s):
                     Text(s.markdownAttributed)
-                        .textSelection(.enabled)
+                        .watchSafeTextSelection()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 case .heading(let level, let s):
                     Text(s.markdownAttributed)
@@ -166,7 +166,7 @@ struct MarkdownContentView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             Text(code)
                                 .font(.system(size: 13, design: .monospaced))
-                                .textSelection(.enabled)
+                                .watchSafeTextSelection()
                         }
                     }
                     .padding(10)
@@ -214,5 +214,17 @@ struct MarkdownContentView: View {
         case 4: return .subheadline
         default: return .footnote
         }
+    }
+}
+
+private extension View {
+    /// textSelection 在 watchOS 上不可用，只在 iOS 等平台启用。
+    @ViewBuilder
+    func watchSafeTextSelection() -> some View {
+        #if os(watchOS)
+        self
+        #else
+        self.textSelection(.enabled)
+        #endif
     }
 }
