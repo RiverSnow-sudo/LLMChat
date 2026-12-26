@@ -5,6 +5,7 @@ enum MenuDestination: String, Identifiable {
     case model
     case memory
     case systemPrompt
+    case backup
     case crashLogs
     var id: String { rawValue }
 }
@@ -54,9 +55,6 @@ struct SideMenuView: View {
 
                     Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
 
-                    toggleRow(icon: "brain", title: "深度思考", isOn: $store.deepThinking)
-                    toggleRow(icon: "globe", title: "联网搜索", isOn: $store.webSearch)
-
                     HStack(spacing: 14) {
                         Image(systemName: "moon.fill")
                             .font(.system(size: 17, weight: .medium))
@@ -75,6 +73,12 @@ struct SideMenuView: View {
                     }
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
+
+                    Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
+
+                    menuRow(icon: "externaldrive", title: "备份与恢复", subtitle: "导出或导入全部对话") {
+                        onOpen(.backup)
+                    }
 
                     Divider().padding(.horizontal, 22).padding(.vertical, 8).opacity(0.5)
 
