@@ -121,7 +121,8 @@ struct ConversationListView: View {
                 .frame(maxHeight: .infinity)
                 .background(AppTheme.background(colorScheme).ignoresSafeArea())
                 .ignoresSafeArea(edges: .vertical)
-                .offset(x: showMenu ? 0 : -(menuWidth + 20))
+                .offset(x: showMenu ? 0 : -(menuWidth + 40))
+                .opacity(showMenu ? 1 : 0)
                 .allowsHitTesting(showMenu)
                 .accessibilityHidden(!showMenu)
             }
