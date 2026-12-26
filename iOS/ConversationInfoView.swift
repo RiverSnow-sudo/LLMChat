@@ -76,7 +76,7 @@ struct ConversationInfoSheet: View {
                         HStack {
                             Label("模型", systemImage: "cpu")
                             Spacer()
-                            Text(store.selectedModel.isEmpty ? "未选择" : store.selectedModel)
+                            Text(store.selectedModel.isEmpty ? "未选择" : store.displayName(for: store.selectedModel))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
