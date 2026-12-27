@@ -303,6 +303,7 @@ struct ChatView: View {
                 .opacity(showAttachPanel ? 1 : 0)
                 .allowsHitTesting(showAttachPanel)
             }
+            .ignoresSafeArea(edges: .bottom)
             .zIndex(10)
         }
         .animation(.interpolatingSpring(stiffness: 280, damping: 20), value: showAttachPanel)

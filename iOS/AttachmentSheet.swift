@@ -109,9 +109,9 @@ struct AttachmentPanel: View {
 
         }
         .frame(maxWidth: .infinity)
-        .padding(.bottom, 18)
+        .padding(.bottom, 34)
         .background(AppTheme.background(colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 34, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 34, style: .continuous))
         .overlay(alignment: .top) {
             Capsule()
                 .fill(Color.clear)
