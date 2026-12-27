@@ -102,7 +102,7 @@ private struct TabThumbGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
             content
-                .glassEffect(.regular.tint(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.5)).interactive(), in: Capsule())
+                .glassEffect(.regular.interactive(), in: Capsule())
         } else {
             content
                 .background(

@@ -42,6 +42,7 @@ struct ConversationListView: View {
                     selected: showSettingsPage ? .menu : .chats,
                     onChats: {
                         if showSettingsPage {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             settingsTabBarVisible = true
                             withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
                         } else {
