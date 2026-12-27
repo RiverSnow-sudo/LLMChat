@@ -2,8 +2,6 @@ import SwiftUI
 
 struct SettingsHomeView: View {
     @EnvironmentObject var store: ChatStore
-    let onBack: () -> Void
-    @Binding var tabBarVisible: Bool
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var account = DeepSeekAccountManager.shared
     @AppStorage("themeMode") private var themeMode = "system"
@@ -111,28 +109,12 @@ struct SettingsHomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 110)
+                .padding(.bottom, 40)
             }
-            .onAppear { tabBarVisible = true }
-            .onDisappear { tabBarVisible = false }
             .background(AppTheme.background(colorScheme).ignoresSafeArea())
             .navigationTitle("模型设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        onBack()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 34, height: 34)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("返回")
-                }
-            }
             .sheet(isPresented: $showProviders) {
                 ProviderSettingsView()
             }
@@ -180,6 +162,7 @@ struct SettingsHomeView: View {
     private func navRow<Destination: View>(icon: String, title: String, value: String, @ViewBuilder destination: @escaping () -> Destination) -> some View {
         NavigationLink {
             destination()
+                .toolbar(.hidden, for: .tabBar)
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: icon)

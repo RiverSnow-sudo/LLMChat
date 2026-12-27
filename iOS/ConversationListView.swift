@@ -10,8 +10,7 @@ struct ConversationListView: View {
     @State private var renameText = ""
     @State private var quickViewTarget: Conversation?
     @State private var searchText = ""
-    @State private var showSettingsPage = false
-    @State private var settingsTabBarVisible = true
+    @State private var selectedTab = 0
 
     private var items: [Conversation] { store.displayConversations }
     private var menuWidth: CGFloat { min(UIScreen.main.bounds.width * 0.82, 340) }
@@ -26,170 +25,22 @@ struct ConversationListView: View {
 
     var body: some View {
         ZStack {
-            if showSettingsPage {
-                SettingsHomeView(onBack: {
-                    withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
-                }, tabBarVisible: $settingsTabBarVisible)
-                .transition(.opacity)
-            } else {
+            TabView(selection: $selectedTab) {
                 listView
-                    .transition(.opacity)
+                    .tabItem { Image(systemName: "bubble.left") }
+                    .tag(0)
+                SettingsHomeView()
+                    .tabItem { Image(systemName: "square.grid.2x2") }
+                    .tag(1)
             }
-        }
-        .overlay(alignment: .bottom) {
-            if !showMenu && (showSettingsPage ? settingsTabBarVisible : path.isEmpty) {
-                BottomTabBar(
-                    selected: showSettingsPage ? .menu : .chats,
-                    onChats: {
-                        if showSettingsPage {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            settingsTabBarVisible = true
-                            withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = false }
-                        } else {
-                            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { showMenu = false }
-                            if !path.isEmpty { path = [] }
-                        }
-                    },
-                    onMenu: {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        if !showSettingsPage {
-                            settingsTabBarVisible = true
-                            withAnimation(.easeInOut(duration: 0.22)) { showSettingsPage = true }
-                        }
-                    }
-                )
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-            }
-        }
-        .animation(.easeInOut(duration: 0.22), value: showSettingsPage)
-    }
+            .sensoryFeedback(.impact(weight: .medium), trigger: selectedTab)
 
-    private var listView: some View {
-        NavigationStack(path: $path) {
-            List {
-                ForEach(filteredItems) { conv in
-                    NavigationLink(value: conv.id) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                if conv.isPinned {
-                                    Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary)
-                                }
-                                Text(conv.title).font(.headline)
-                            }
-                            Text(conv.messages.last?.content ?? "空对话")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    .contextMenu {
-                        Button {
-                            renameText = conv.title
-                            renameTarget = conv
-                        } label: {
-                            Label("重命名", systemImage: "pencil")
-                        }
-                        Button {
-                            store.togglePinned(conv.id)
-                        } label: {
-                            Label(conv.isPinned ? "取消置顶" : "置顶", systemImage: conv.isPinned ? "pin.slash" : "pin")
-                        }
-                        Button {
-                            quickViewTarget = conv
-                        } label: {
-                            Label("快速查看", systemImage: "eye")
-                        }
-                    } preview: {
-                        ConversationPreviewCard(conversation: conv)
-                    }
-                }
-                .onDelete { idx in
-                    for i in idx { store.deleteConversation(filteredItems[i].id) }
-                }
-            }
-            .scrollDismissesKeyboard(.immediately)
-            .contentMargins(.bottom, 76, for: .scrollContent)
-            .appScreenBackground(colorScheme)
-            .navigationTitle("对话")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        openWithHaptic()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Capsule().fill(Color.primary).frame(width: 15, height: 2.4)
-                            Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
-                        }
-                        .frame(width: 17, alignment: .leading)
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("设置")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        let c = store.newConversation()
-                        path = [c.id]
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                    }
-                }
-            }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索对话")
-            .navigationDestination(for: UUID.self) { id in
-                ChatView(conversationID: id, path: $path)
-            }
-            .sheet(item: $quickViewTarget) { conv in
-                ConversationQuickView(conversation: conv)
-            }
-            .alert("重命名对话", isPresented: Binding(
-                get: { renameTarget != nil },
-                set: { if !$0 { renameTarget = nil } }
-            )) {
-                TextField("标题", text: $renameText)
-                Button("取消", role: .cancel) { renameTarget = nil }
-                Button("确定") {
-                    if let t = renameTarget { store.renameConversation(t.id, title: renameText) }
-                    renameTarget = nil
-                }
-            }
-        }
-        .overlay {
-            ZStack(alignment: .leading) {
-                if showMenu {
-                    Color.black.opacity(0.45)
-                        .ignoresSafeArea()
-                        .onTapGesture { closeMenu() }
-                        .transition(.opacity)
-                }
-                SideMenuView(
-                    onClose: closeMenu,
-                    onOpen: openDestination,
-                    onNewConversation: newConversationFromMenu
-                )
-                .frame(width: menuWidth)
-                .frame(maxHeight: .infinity)
-                .background(AppTheme.background(colorScheme).ignoresSafeArea())
-                .ignoresSafeArea(edges: .vertical)
-                .offset(x: showMenu ? 0 : -(menuWidth + 40))
-                .opacity(showMenu ? 1 : 0)
-                .allowsHitTesting(showMenu)
-                .accessibilityHidden(!showMenu)
-            }
-            .zIndex(30)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 30)
-                    .onEnded { value in
-                        if showMenu, value.translation.width < -70, abs(value.translation.height) < 70 {
-                            closeMenu()
-                        }
-                    }
-            )
+            drawerOverlay
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 30)
                 .onEnded { value in
-                    if path.isEmpty, !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
+                    if selectedTab == 0, path.isEmpty, !showMenu, value.translation.width > 70, abs(value.translation.height) < 70 {
                         openWithHaptic()
                     }
                 }
@@ -246,6 +97,131 @@ struct ConversationListView: View {
                 }
             }
         }
+    }
+
+    private var listView: some View {
+        NavigationStack(path: $path) {
+            List {
+                ForEach(filteredItems) { conv in
+                    NavigationLink(value: conv.id) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                if conv.isPinned {
+                                    Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Text(conv.title).font(.headline)
+                            }
+                            Text(conv.messages.last?.content ?? "空对话")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .contextMenu {
+                        Button {
+                            renameText = conv.title
+                            renameTarget = conv
+                        } label: {
+                            Label("重命名", systemImage: "pencil")
+                        }
+                        Button {
+                            store.togglePinned(conv.id)
+                        } label: {
+                            Label(conv.isPinned ? "取消置顶" : "置顶", systemImage: conv.isPinned ? "pin.slash" : "pin")
+                        }
+                        Button {
+                            quickViewTarget = conv
+                        } label: {
+                            Label("快速查看", systemImage: "eye")
+                        }
+                    } preview: {
+                        ConversationPreviewCard(conversation: conv)
+                    }
+                }
+                .onDelete { idx in
+                    for i in idx { store.deleteConversation(filteredItems[i].id) }
+                }
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .appScreenBackground(colorScheme)
+            .navigationTitle("对话")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        openWithHaptic()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Capsule().fill(Color.primary).frame(width: 15, height: 2.4)
+                            Capsule().fill(Color.primary).frame(width: 10, height: 2.4)
+                        }
+                        .frame(width: 17, alignment: .leading)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("设置")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        let c = store.newConversation()
+                        path = [c.id]
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                    }
+                }
+            }
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索对话")
+            .navigationDestination(for: UUID.self) { id in
+                ChatView(conversationID: id, path: $path)
+                    .toolbar(.hidden, for: .tabBar)
+            }
+            .sheet(item: $quickViewTarget) { conv in
+                ConversationQuickView(conversation: conv)
+            }
+            .alert("重命名对话", isPresented: Binding(
+                get: { renameTarget != nil },
+                set: { if !$0 { renameTarget = nil } }
+            )) {
+                TextField("标题", text: $renameText)
+                Button("取消", role: .cancel) { renameTarget = nil }
+                Button("确定") {
+                    if let t = renameTarget { store.renameConversation(t.id, title: renameText) }
+                    renameTarget = nil
+                }
+            }
+        }
+    }
+
+    private var drawerOverlay: some View {
+        ZStack(alignment: .leading) {
+            if showMenu {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture { closeMenu() }
+                    .transition(.opacity)
+            }
+            SideMenuView(
+                onClose: closeMenu,
+                onOpen: openDestination,
+                onNewConversation: newConversationFromMenu
+            )
+            .frame(width: menuWidth)
+            .frame(maxHeight: .infinity)
+            .background(AppTheme.background(colorScheme).ignoresSafeArea())
+            .ignoresSafeArea(edges: .vertical)
+            .offset(x: showMenu ? 0 : -(menuWidth + 40))
+            .opacity(showMenu ? 1 : 0)
+            .allowsHitTesting(showMenu)
+            .accessibilityHidden(!showMenu)
+        }
+        .zIndex(30)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    if showMenu, value.translation.width < -70, abs(value.translation.height) < 70 {
+                        closeMenu()
+                    }
+                }
+        )
     }
 
     private func openWithHaptic() {

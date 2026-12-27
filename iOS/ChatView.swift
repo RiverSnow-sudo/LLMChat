@@ -143,7 +143,17 @@ struct ChatView: View {
                         HStack(spacing: 6) {
                             ForEach(pendingAttachments) { att in
                                 HStack(spacing: 4) {
-                                    Image(systemName: "paperclip").font(.caption2)
+                                    if att.mimeType.hasPrefix("image/"),
+                                       let data = Data(base64Encoded: att.base64),
+                                       let ui = UIImage(data: data) {
+                                        Image(uiImage: ui)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 28, height: 28)
+                                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    } else {
+                                        Image(systemName: "paperclip").font(.caption2)
+                                    }
                                     Text(att.name).font(.caption2).lineLimit(1)
                                     Button {
                                         pendingAttachments.removeAll { $0.id == att.id }
@@ -248,6 +258,15 @@ struct ChatView: View {
                         onPhoto: {
                             withAnimation { showAttachPanel = false }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showPhotoPicker = true }
+                        },
+                        onPickRecent: { image in
+                            if let jpeg = downscale(image).jpegData(compressionQuality: 0.8) {
+                                pendingAttachments.append(ChatAttachment(name: "photo.jpg", mimeType: "image/jpeg", base64: jpeg.base64EncodedString()))
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            withAnimation(.interpolatingSpring(stiffness: 300, damping: 22)) {
+                                showAttachPanel = false
+                            }
                         },
                         onCamera: {
                             withAnimation { showAttachPanel = false }
@@ -609,13 +628,27 @@ struct MessageRow: View {
             if let atts = message.attachments, !atts.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(atts) { a in
-                        HStack(spacing: 4) {
-                            Image(systemName: a.mimeType.hasPrefix("image/") ? "photo" : "paperclip")
-                            Text(a.name).lineLimit(1)
+                        if a.mimeType.hasPrefix("image/"),
+                           let data = Data(base64Encoded: a.base64),
+                           let ui = UIImage(data: data) {
+                            Image(uiImage: ui)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 120, height: 120)
+                                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                                )
+                        } else {
+                            HStack(spacing: 4) {
+                                Image(systemName: "paperclip")
+                                Text(a.name).lineLimit(1)
+                            }
+                            .font(.caption2)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(Color.gray.opacity(0.12), in: Capsule())
                         }
-                        .font(.caption2)
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(Color.gray.opacity(0.12), in: Capsule())
                     }
                 }
             }

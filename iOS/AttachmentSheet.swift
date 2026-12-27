@@ -48,6 +48,7 @@ final class RecentPhotosLoader: ObservableObject {
 
 struct AttachmentPanel: View {
     let onPhoto: () -> Void
+    let onPickRecent: (UIImage) -> Void
     let onCamera: () -> Void
     let onFile: () -> Void
     let onConnector: () -> Void
@@ -70,11 +71,17 @@ struct AttachmentPanel: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(loader.images.enumerated()), id: \.offset) { _, img in
-                            Image(uiImage: img)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 92, height: 92)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            Button {
+                                onPickRecent(img)
+                            } label: {
+                                Image(uiImage: img)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 92, height: 92)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("选择照片")
                         }
                     }
                     .padding(.horizontal, 16)
