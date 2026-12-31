@@ -19,16 +19,19 @@ struct WatchRootView: View {
                         ForEach(conv?.messages ?? []) { m in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.role == "user" ? "我" : "AI")
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
-                                MarkdownContentView(text: m.content).font(.system(size: 14))
+                                MarkdownContentView(text: m.content)
+                                    .font(.system(size: 17))
+                                    .lineSpacing(2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(m.id)
                         }
                         if store.isStreaming {
                             MarkdownContentView(text: store.streamingText.isEmpty ? "…" : store.streamingText)
-                                .font(.system(size: 14))
+                                .font(.system(size: 17))
+                                .lineSpacing(2)
                                 .id("streaming")
                         }
                     }
@@ -58,7 +61,7 @@ struct WatchRootView: View {
                 }
                 .buttonStyle(.plain)
                 TextField("输入", text: $input)
-                    .font(.system(size: 14))
+                    .font(.system(size: 16))
                     .focused($inputFocused)
                     .background {
                         Button {
