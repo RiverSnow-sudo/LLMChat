@@ -60,13 +60,16 @@ struct WatchRootView: View {
                 TextField("输入", text: $input)
                     .font(.system(size: 14))
                     .focused($inputFocused)
-                Button {
-                    inputFocused = true
-                } label: {
-                    Image(systemName: "mic.fill").font(.system(size: 14))
-                }
-                .buttonStyle(.plain)
-                .modifier(PrimaryActionShortcut())
+                    .background {
+                        Button {
+                            inputFocused = true
+                        } label: {
+                            Color.clear.frame(width: 1, height: 1)
+                        }
+                        .buttonStyle(.plain)
+                        .modifier(PrimaryActionShortcut())
+                        .accessibilityHidden(true)
+                    }
                 Button {
                     guard let id = conversationID else { return }
                     store.send(input, conversationID: id, attachments: pendingAttachments)
@@ -78,26 +81,38 @@ struct WatchRootView: View {
                 .buttonStyle(.plain)
                 .disabled((input.isEmpty && pendingAttachments.isEmpty) || store.isStreaming)
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 6) {
                 Button {
                     store.deepThinking.toggle()
                     store.persist()
                     store.syncSettings()
                 } label: {
-                    Text("深度思考").font(.system(size: 10))
+                    Text("深度思考")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(store.deepThinking ? Color.white : Color.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(store.deepThinking ? Color.accentColor : Color.gray.opacity(0.25))
+                        )
                 }
-                .buttonStyle(.bordered)
-                .tint(store.deepThinking ? .accentColor : .gray)
+                .buttonStyle(.plain)
 
                 Button {
                     store.webSearch.toggle()
                     store.persist()
                     store.syncSettings()
                 } label: {
-                    Text("联网搜索").font(.system(size: 10))
+                    Text("联网搜索")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(store.webSearch ? Color.white : Color.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule().fill(store.webSearch ? Color.accentColor : Color.gray.opacity(0.25))
+                        )
                 }
-                .buttonStyle(.bordered)
-                .tint(store.webSearch ? .accentColor : .gray)
+                .buttonStyle(.plain)
             }
         }
         .toolbar {
